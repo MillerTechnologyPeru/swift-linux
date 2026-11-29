@@ -248,6 +248,11 @@ if [ "$frontend" = none ]; then
     for f in "$DEFCONFIG_DIR"/frontend/*.config; do
         _seen_includes["$f"]=1
     done
+elif [ -n "$frontend_fragment" ]; then
+    # Emit the selected frontend only at its final position. If an earlier
+    # include expands it first, shared package fragments can be skipped at
+    # the end, leaving a board's inherited frontend settings in effect.
+    _seen_includes["$frontend_fragment"]=1
 fi
 
 # Concatenate fragments into the defconfig, separating each with a blank line.
