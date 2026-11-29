@@ -24,7 +24,7 @@
 # A display manager, where one is installed, starts the session itself and
 # authenticates the user first. Starting a second one from this hook would
 # fight it for the seat, so the hook stands down.
-if [ -x /usr/sbin/gdm ]; then
+if [ -x /usr/sbin/gdm ] || [ -f /etc/swift-linux/console-only ]; then
 	return 2>/dev/null || true
 fi
 
