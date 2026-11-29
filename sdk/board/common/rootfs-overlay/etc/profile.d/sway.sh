@@ -2,7 +2,7 @@
 # Sourced by /etc/profile at login. Only fires on tty1 so serial/ssh logins
 # get a normal shell. The session type follows what the image ships:
 # GNOME (frontend/gnome.config) installs gnome-session, XFCE installs
-# startxfce4, everything else uses the sway session.
+# startxfce4, and the JWM frontend installs jwm. Other images use Sway.
 #
 # SESSION_LAUNCHED guards against re-entry, which is not hypothetical:
 # GNOME's own /usr/bin/gnome-session re-executes itself through a login
@@ -37,6 +37,9 @@ if [ "$(tty)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY}" ] && \
 	fi
 	if [ -x /usr/bin/startxfce4 ]; then
 		exec /usr/bin/xfce-session
+	fi
+	if [ -x /usr/bin/jwm ]; then
+		exec /usr/bin/jwm-session
 	fi
 	exec /usr/bin/sway-session
 fi
