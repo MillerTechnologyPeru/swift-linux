@@ -262,7 +262,6 @@ start() {
 		echo "${name}" >> "${DATA}/apps/.seeded"
 		chown user:user "${DATA}/apps/.seeded"
 	}
-	seed_app "App Store.sh"  /usr/bin/gnome-software
 	seed_app "Lutris.sh"     /usr/bin/lutris
 	seed_app "Heroic.sh"     /usr/bin/heroic
 	seed_app "PortMaster.sh" /usr/bin/portmaster
