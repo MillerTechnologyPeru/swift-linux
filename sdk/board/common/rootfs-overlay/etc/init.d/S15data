@@ -65,7 +65,7 @@ wait_for_dev() {
 	[ -b "$1" ]
 }
 
-start() {
+mount_gpt_data() {
 	# ESP: holds GRUB and the grubenv that RAUC updates for A/B.
 	if wait_for_dev "${BOOT_DEV}"; then
 		mount -o rw,noatime "${BOOT_DEV}" /boot 2>/dev/null
@@ -73,7 +73,7 @@ start() {
 
 	if ! wait_for_dev "${DATA_DEV}"; then
 		echo "Data partition not found; skipping"
-		return 0
+		return 1
 	fi
 
 	grow_data_partition
@@ -122,10 +122,10 @@ start() {
 		printf 'Formatting data partition (%s): ' "${DATA_FS}"
 		case "${DATA_FS}" in
 			f2fs)
-				mkfs.f2fs -q -f -l data "${DATA_DEV}" < /dev/null && echo OK || { echo FAIL; return 0; }
+				mkfs.f2fs -q -f -l data "${DATA_DEV}" < /dev/null && echo OK || { echo FAIL; return 1; }
 				;;
 			*)
-				mkfs.ext4 -q -L data "${DATA_DEV}" < /dev/null && echo OK || { echo FAIL; return 0; }
+				mkfs.ext4 -q -L data "${DATA_DEV}" < /dev/null && echo OK || { echo FAIL; return 1; }
 				;;
 		esac
 	else
@@ -149,7 +149,27 @@ start() {
 
 	# /data exists in the rootfs image: the root is read-only and cannot be
 	# created at runtime.
-	mount "${DATA_DEV}" "${DATA}" || return 0
+	mount "${DATA_DEV}" "${DATA}"
+}
+
+mount_apm_data() {
+	apm_data_dev="$(blkid -L swift-data 2>/dev/null)"
+	if [ -b "${apm_data_dev}" ] &&
+	   [ "$(blkid -o value -s TYPE "${apm_data_dev}" 2>/dev/null)" = ext4 ] &&
+	   mount -t ext4 "${apm_data_dev}" "${DATA}"; then
+		return 0
+	fi
+
+	echo "No usable swift-data volume; mounting temporary /data in RAM"
+	mount -t tmpfs -o mode=0755 tmpfs "${DATA}"
+}
+
+start() {
+	if [ -f /etc/swift-linux/apm-data ]; then
+		mount_apm_data || return 1
+	else
+		mount_gpt_data || return 0
+	fi
 
 	# Persist the default user's home directory on the data partition.
 	mkdir -p "${DATA}/home"
