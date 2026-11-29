@@ -251,6 +251,19 @@ jobs:
       - name: Checkout swift-linux
         uses: actions/checkout@v4
 
+      # Buildroot leaves disabled packages in reused target trees. Refresh
+      # trees that still carry GNOME Software or GTK in EmulationStation.
+      - name: Check image output for removed packages
+        id: stale-image
+        shell: bash
+        run: |
+          target="/mnt/br/output/${{ matrix.arch }}/target"
+          if [ -e "$target/usr/bin/gnome-software" ] ||
+             { [ "$FRONTEND" = emulationstation ] &&
+               compgen -G "$target/usr/lib/libgtk-*.so*" >/dev/null; }; then
+            echo 'reseed=1' >> "$GITHUB_OUTPUT"
+          fi
+
       # Seed before br-setup: any defconfig has to land on the seeded tree,
       # not be buried under the unpack.
       - name: Seed from the toolchain release
@@ -260,7 +273,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           dest-dir: /mnt/br/output/${{ matrix.arch }}
-          force: ${{ inputs.reseed && '1' || '' }}
+          force: ${{ steps.stale-image.outputs.reseed || (inputs.reseed && '1' || '') }}
 
       # configure: 'false' - build-images.sh owns this tree's defconfig (it
       # merges the lib32 and FRONTEND fragments), so br-setup only does the
