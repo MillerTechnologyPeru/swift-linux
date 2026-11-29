@@ -1,0 +1,13 @@
+config BR2_PACKAGE_JWM
+	bool "jwm"
+	depends on BR2_PACKAGE_XORG7
+	depends on BR2_USE_MMU # fork()
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXEXT
+	select BR2_PACKAGE_XLIB_LIBXFT
+	select BR2_PACKAGE_XLIB_LIBXRENDER
+	help
+	  Joe's Window Manager, a lightweight X11 window manager.
+
+	  https://github.com/joewing/jwm
