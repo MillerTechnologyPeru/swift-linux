@@ -1,0 +1,25 @@
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Subject: [PATCH] powerpc/boot: link the pmac wrapper above Open Firmware's load area
+
+Open Firmware on PowerMac loads a boot image at load-base, 0x800000 by
+default, and then claims the memory for each ELF segment. The wrapper is
+linked at 0x400000, so once the zImage grows past 4 MiB its segment
+overlaps the loaded file and the claim fails with "CLAIM failed".
+
+Link the pmac and chrp wrapper at 32 MiB instead, clear of both the
+load buffer and the kernel it unpacks at address 0.
+---
+--- a/arch/powerpc/boot/wrapper
++++ b/arch/powerpc/boot/wrapper
+@@ -269,6 +269,11 @@
+ pmac|chrp)
+     platformo="$object/of.o $object/epapr.o"
+     make_space=n
++    # Open Firmware loads the image at load-base (0x800000) before it
++    # claims the ELF's segments; at 0x400000 a 7 MiB wrapper overlaps that
++    # buffer and the claim fails. 32 MiB clears both the buffer and the
++    # kernel the wrapper unpacks at 0.
++    link_address='0x2000000'
+     ;;
+ coff)
+     platformo="$object/crt0.o $object/of.o $object/epapr.o"
