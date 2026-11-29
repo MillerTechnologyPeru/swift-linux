@@ -20,6 +20,9 @@ CONFIG_B43=m
 CONFIG_B43_PCI_AUTOSELECT=y
 CONFIG_B43_PHY_G=y
 
+# USB Bluetooth controllers, including CSR 0a12:0001 dongles.
+CONFIG_BT_HCIBTUSB=m
+
 # Sound: the TAS3004 codec on the I2S bus.
 CONFIG_SND_AOA=m
 CONFIG_SND_AOA_FABRIC_LAYOUT=m
