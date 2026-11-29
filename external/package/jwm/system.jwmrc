@@ -1,13 +1,16 @@
 <?xml version="1.0"?>
 <JWM>
+    <Include>/usr/share/jwm/easyblue/theme.jwmrc</Include>
+    <IconPath>/usr/share/jwm/easyblue/icons</IconPath>
+
     <RootMenu onroot="123">
-        <Program label="Terminal">xterm</Program>
+        <Program label="Terminal" icon="console48.png">xterm</Program>
         <Separator/>
-        <Exit label="Log out" confirm="true"/>
+        <Exit label="Log out" icon="shutdown24.png" confirm="true"/>
     </RootMenu>
 
     <Tray x="0" y="-1" height="28">
-        <TrayButton label="Menu">root:1</TrayButton>
+        <TrayButton label="Menu" icon="menu48.png">root:1</TrayButton>
         <Pager/>
         <TaskList/>
         <Dock/>
@@ -15,7 +18,7 @@
     </Tray>
 
     <Desktops width="2" height="1">
-        <Background type="solid">#24303c</Background>
+        <Background type="scale">/usr/share/jwm/easyblue/rocky-beach-wa.jpg</Background>
     </Desktops>
 
     <Key mask="A" key="Return">exec:xterm</Key>
