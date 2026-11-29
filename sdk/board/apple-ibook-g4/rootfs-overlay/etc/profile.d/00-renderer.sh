@@ -1,4 +1,3 @@
-# Composite with wlroots' pixman renderer. Mesa carries only softpipe here,
-# which is too slow to composite with; the Radeon's r300 driver comes later.
+# Use Mesa's R300 driver for wlroots' GLES2 renderer.
 # Named to sort before sway.sh, which execs the session.
-export WLR_RENDERER=pixman
+export WLR_RENDERER=gles2
