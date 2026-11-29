@@ -45,8 +45,9 @@ kernel to `SwiftBoot` as `zImage` and set `root=/dev/sda5` in the copy
 of `ofboot.b` on that volume. From Leopard, unmount `disk0s5` before
 writing the EROFS image to `/dev/rdisk0s5`.
 
-The original kernel wrapper failed with `CLAIM failed` on this iBook.
-Keep Leopard's default startup selection and test the kernel with a
-one-time Open Firmware boot. A kernel wrapper linked at `0x02000000`
-avoids overlapping the input image at the firmware's `0x800000`
-`load-base`. That wrapper still needs a hardware boot test.
+The stock kernel wrapper, linked at `0x400000`, failed with `CLAIM failed`
+on this iBook: its 7 MiB image overlaps the firmware's `0x800000`
+`load-base`, where Open Firmware has already loaded the file. The board's
+kernel patch (`patches/linux`) links the wrapper at `0x2000000` instead.
+Keep Leopard's default startup selection and test a new kernel with a
+one-time Open Firmware boot.
