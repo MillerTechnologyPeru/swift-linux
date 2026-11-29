@@ -23,3 +23,30 @@ enter Open Firmware (Cmd-Option-O-F) and type:
 Graphics composite with pixman for now: Mesa's r300 driver for the Radeon
 is not built yet. There is no data partition, so nothing persists across
 boots.
+
+## Internal disk layout
+
+From Leopard on the iBook, run `sh resize-internal-disk.sh` to inspect the
+internal disk and preview the resize. Run `sh resize-internal-disk.sh --apply`
+to shrink Macintosh HD to 40 GiB and create a 128 MiB HFS+ boot volume
+(`SwiftBoot`) and a root volume (`SwiftRoot`) using the remaining space.
+Disk Utility formats the root volume as HFS+ as a placeholder for EROFS.
+
+Swift Linux starts at the console on the iBook. It mounts a preformatted
+ext4 volume labeled `swift-data` at `/data` when one is available. With
+the default internal layout, `/data` uses RAM, so changes there are lost
+on reboot. Persistent storage requires a separate ext4 volume.
+
+Verify the resulting partition numbers with `diskutil list`. Installing
+Swift Linux requires writing the EROFS image to the root partition and
+setting `root=` in the CHRP script to that partition's Linux device name.
+With `SwiftBoot` at `disk0s4` and `SwiftRoot` at `disk0s5`, copy the
+kernel to `SwiftBoot` as `zImage` and set `root=/dev/sda5` in the copy
+of `ofboot.b` on that volume. From Leopard, unmount `disk0s5` before
+writing the EROFS image to `/dev/rdisk0s5`.
+
+The original kernel wrapper failed with `CLAIM failed` on this iBook.
+Keep Leopard's default startup selection and test the kernel with a
+one-time Open Firmware boot. A kernel wrapper linked at `0x02000000`
+avoids overlapping the input image at the firmware's `0x800000`
+`load-base`. That wrapper still needs a hardware boot test.
