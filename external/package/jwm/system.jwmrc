@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<JWM>
+    <RootMenu onroot="123">
+        <Program label="Terminal">xterm</Program>
+        <Separator/>
+        <Exit label="Log out" confirm="true"/>
+    </RootMenu>
+
+    <Tray x="0" y="-1" height="28">
+        <TrayButton label="Menu">root:1</TrayButton>
+        <Pager/>
+        <TaskList/>
+        <Dock/>
+        <Clock format="%H:%M"/>
+    </Tray>
+
+    <Desktops width="2" height="1">
+        <Background type="solid">#24303c</Background>
+    </Desktops>
+
+    <Key mask="A" key="Return">exec:xterm</Key>
+    <Key mask="A" key="Tab">nextstacked</Key>
+    <Key mask="A" key="F4">close</Key>
+</JWM>

@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+
+if [ "${1:-}" != --x11 ]; then
+	XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/xdg-$(id -u)}"
+	export XDG_RUNTIME_DIR
+	mkdir -p "$XDG_RUNTIME_DIR"
+	chmod 0700 "$XDG_RUNTIME_DIR"
+	export LIBSEAT_BACKEND=seatd
+	exec cage -- "$0" --x11
+fi
+
+# Xwayland reports its display only once it can accept clients. Require
+# Xauthority for clients and tear down the server when JWM exits.
+umask 077
+session_dir=$(mktemp -d "$XDG_RUNTIME_DIR/jwm.XXXXXX")
+server_pid=
+wm_pid=
+cleanup() {
+	if [ -n "$wm_pid" ]; then
+		kill "$wm_pid" 2>/dev/null || true
+	fi
+	if [ -n "$server_pid" ]; then
+		kill "$server_pid" 2>/dev/null || true
+		wait "$server_pid" 2>/dev/null || true
+	fi
+	rm -f "$session_dir/authority" "$session_dir/display"
+	rmdir "$session_dir"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+export XAUTHORITY="$session_dir/authority"
+touch "$XAUTHORITY"
+cookie=$(mcookie)
+# The server accepts the cookie regardless of the display in the auth
+# record. Add the selected display for clients once Xwayland reports it.
+xauth -q add :0 MIT-MAGIC-COOKIE-1 "$cookie"
+set -- -fullscreen -nolisten tcp -noreset -auth "$XAUTHORITY" -displayfd 3
+if [ "${WLR_RENDERER:-}" = pixman ]; then
+	set -- "$@" -shm
+fi
+Xwayland "$@" 3>"$session_dir/display" &
+server_pid=$!
+
+attempt=0
+until read -r display < "$session_dir/display"; do
+	if ! kill -0 "$server_pid" 2>/dev/null || [ "$attempt" -ge 100 ]; then
+		echo 'JWM: Xwayland did not start' >&2
+		exit 1
+	fi
+	attempt=$((attempt + 1))
+	sleep 0.1
+done
+
+export DISPLAY=":$display"
+if [ "$display" != 0 ]; then
+	xauth -q add "$DISPLAY" MIT-MAGIC-COOKIE-1 "$cookie"
+fi
+export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=JWM
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
+
+jwm &
+wm_pid=$!
+status=0
+wait "$wm_pid" || status=$?
+wm_pid=
+exit "$status"

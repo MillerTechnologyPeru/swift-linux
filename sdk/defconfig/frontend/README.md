@@ -22,9 +22,16 @@ duplicates the default.
 | `emulationstation.config` | GL(ES)-capable gaming devices, the default | working |
 | `minimal.config` | bring-up: verifying a board boots, and short build cycles | working |
 | `gmenu2x.config` | armv5 / devices with no OpenGL ES (framebuffer) | definition only |
+| `jwm.config` | lightweight X11 desktop on Cage and rootful Xwayland, with xterm | tty1 autologin |
 | `xfce.config` | desktop use: XFCE on X.org, Chicago95 theme by default | packaged + kconfig-validated, not yet booted |
 | `gnome.config` | desktop x86_64/arm64 machines | working: builds, boots to a gdm greeter (no autologin), and logs in to a GL-accelerated GNOME session; `util/boot-verify.sh` checks the whole path |
 | `phosh.config` | Android-phone form factors (oneplus-*, xiaomi-*) | placeholder: Buildroot has no phosh/phoc packages |
+
+Boards with working DRM/KMS and no hardware GLES2 can set
+`WLR_RENDERER=pixman` in their login profile. The JWM session then uses
+shared-memory Xwayland buffers and software compositing in Cage. The current
+Cage package still needs EGL, GLES and GBM libraries at build time. Mesa
+softpipe can provide them, as in `sdk/defconfig/gpu/softpipe.config`.
 
 The placeholders document intent and the packaging work each needs; they
 deliberately set nothing a build could half-apply.
