@@ -1,0 +1,1 @@
+# Mount a preformatted ext4 volume labeled swift-data, or use tmpfs.

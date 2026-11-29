@@ -26,7 +26,7 @@ PARTED="${HOST_DIR}/sbin/parted"
 [ -f "$KERNEL" ] && [ -f "$ROOTFS" ] || { echo "post-image: kernel or rootfs missing; skipping"; exit 0; }
 
 MIB=1048576
-BOOT_MIB=64
+BOOT_MIB=16
 ROOT_MIB=$(( ($(stat -c%s "$ROOTFS") + MIB - 1) / MIB + 16 ))
 TOTAL_MIB=$(( 1 + BOOT_MIB + ROOT_MIB + 1 ))
 

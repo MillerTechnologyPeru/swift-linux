@@ -24,6 +24,8 @@ GDM=/usr/sbin/gdm
 GDM_STATE=/data/lib/gdm
 GDM_LOGDIR=/var/log/gdm
 
+[ ! -f /etc/swift-linux/console-only ] || exit 0
+
 case "$1" in
 	start)
 		[ -x "$GDM" ] || exit 0
