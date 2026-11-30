@@ -14,4 +14,8 @@ if [ -x /usr/bin/emulationstation ]; then
 	export WLR_RENDERER=pixman
 else
 	export WLR_RENDERER=gles2
+	# r300 tiles the buffers Xwayland's glamor renders into, and they
+	# reach the compositor as if linear: within seconds the screen turns
+	# to smeared horizontal bands. Linear buffers draw cleanly.
+	export RADEON_DEBUG=notiling
 fi
