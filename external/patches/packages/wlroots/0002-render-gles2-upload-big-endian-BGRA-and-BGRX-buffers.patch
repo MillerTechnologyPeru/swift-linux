@@ -1,0 +1,137 @@
+From: Swift Linux <noreply@localhost>
+Subject: [PATCH] render/gles2: upload big-endian BGRA and BGRX buffers
+
+A big-endian client that draws native 0xAARRGGBB words, as pixman and
+Xwayland do, leaves A, R, G, B in memory, which DRM calls BGRA8888 (or
+BGRX8888 without alpha). foot and Xwayland label their shm buffers that
+way on big-endian, but the GLES2 renderer offers neither format, so the
+compositor rejects them ("Unsupported format") and the client exits.
+
+GLES has no upload format for those bytes. Offer both on big-endian and
+byte-swap each pixel into B, G, R, A as it is uploaded, which GL takes as
+GL_BGRA_EXT. The new entries come last in the table, so GL-to-DRM lookups
+still resolve to ARGB8888 first.
+---
+--- a/include/render/gles2.h
++++ b/include/render/gles2.h
+@@ -26,6 +26,8 @@
+ 	// optional field, if empty then internalformat = format
+ 	GLint gl_internalformat;
+ 	GLint gl_format, gl_type;
++	// upload with each 32-bit pixel byte-swapped (see pixel_format.c)
++	bool swap32;
+ };
+ 
+ struct wlr_gles2_tex_shader {
+--- a/render/gles2/pixel_format.c
++++ b/render/gles2/pixel_format.c
+@@ -104,6 +104,27 @@
+ 		.gl_type = GL_UNSIGNED_SHORT,
+ 	},
+ #endif
++#if !WLR_LITTLE_ENDIAN
++	/*
++	 * A big-endian client drawing native 0xAARRGGBB words, as pixman and
++	 * Xwayland do, leaves A, R, G, B in memory: what DRM calls BGRA8888.
++	 * GLES has no upload format for those bytes, so they are byte-swapped
++	 * into B, G, R, A on the way and uploaded as GL_BGRA_EXT. Kept last so
++	 * GL-to-DRM lookups still find ARGB8888 first.
++	 */
++	{
++		.drm_format = DRM_FORMAT_BGRA8888,
++		.gl_format = GL_BGRA_EXT,
++		.gl_type = GL_UNSIGNED_BYTE,
++		.swap32 = true,
++	},
++	{
++		.drm_format = DRM_FORMAT_BGRX8888,
++		.gl_format = GL_BGRA_EXT,
++		.gl_type = GL_UNSIGNED_BYTE,
++		.swap32 = true,
++	},
++#endif
+ };
+ 
+ // TODO: more pixel formats
+--- a/render/gles2/texture.c
++++ b/render/gles2/texture.c
+@@ -14,6 +14,28 @@
+ #include "render/gles2.h"
+ #include "render/pixel_format.h"
+ 
++/*
++ * Copy a width x height rectangle starting at (x, y) out of 32-bit pixels
++ * laid out with the given stride, byte-swapping each pixel, into a tightly
++ * packed buffer the caller frees. See the swap32 formats in pixel_format.c.
++ */
++static void *swap32_copy(const void *data, uint32_t stride,
++		int x, int y, int width, int height) {
++	uint32_t *out = malloc((size_t)width * height * sizeof(uint32_t));
++	if (out == NULL) {
++		return NULL;
++	}
++	for (int row = 0; row < height; row++) {
++		const uint32_t *src = (const uint32_t *)((const uint8_t *)data +
++			(size_t)(y + row) * stride) + x;
++		uint32_t *dst = out + (size_t)row * width;
++		for (int col = 0; col < width; col++) {
++			dst[col] = __builtin_bswap32(src[col]);
++		}
++	}
++	return out;
++}
++
+ static const struct wlr_texture_impl texture_impl;
+ 
+ bool wlr_texture_is_gles2(struct wlr_texture *wlr_texture) {
+@@ -79,12 +101,28 @@
+ 	for (int i = 0; i < rects_len; i++) {
+ 		pixman_box32_t rect = rects[i];
+ 
++		int width = rect.x2 - rect.x1;
++		int height = rect.y2 - rect.y1;
++
++		if (fmt->swap32) {
++			void *swapped = swap32_copy(data, stride, rect.x1, rect.y1,
++				width, height);
++			if (swapped == NULL) {
++				continue;
++			}
++			glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
++			glPixelStorei(GL_UNPACK_SKIP_PIXELS_EXT, 0);
++			glPixelStorei(GL_UNPACK_SKIP_ROWS_EXT, 0);
++			glTexSubImage2D(GL_TEXTURE_2D, 0, rect.x1, rect.y1, width, height,
++				fmt->gl_format, fmt->gl_type, swapped);
++			free(swapped);
++			continue;
++		}
++
+ 		glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
+ 		glPixelStorei(GL_UNPACK_SKIP_PIXELS_EXT, rect.x1);
+ 		glPixelStorei(GL_UNPACK_SKIP_ROWS_EXT, rect.y1);
+ 
+-		int width = rect.x2 - rect.x1;
+-		int height = rect.y2 - rect.y1;
+ 		glTexSubImage2D(GL_TEXTURE_2D, 0, rect.x1, rect.y1, width, height,
+ 			fmt->gl_format, fmt->gl_type, data);
+ 	}
+@@ -342,10 +380,19 @@
+ 
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	void *swapped = NULL;
++	if (fmt->swap32) {
++		swapped = swap32_copy(data, stride, 0, 0, width, height);
++		if (swapped != NULL) {
++			data = swapped;
++			stride = width * sizeof(uint32_t);
++		}
++	}
+ 	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
+ 	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
+ 		fmt->gl_format, fmt->gl_type, data);
+ 	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
++	free(swapped);
+ 
+ 	glBindTexture(GL_TEXTURE_2D, 0);
+ 
