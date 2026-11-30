@@ -17,6 +17,26 @@ case "$ID_PART_ENTRY_UUID" in
 	0a0a0a0a-*|0b0b0b0b-*|0d0d0d0d-*|0e0e0e0e-*) exit 0 ;;
 esac
 
+# Nor the partition Open Firmware loaded the kernel from (a PowerPC Mac's
+# HFS boot partition: LinuxBoot on the internal disk, the USB image's
+# bootstrap). An Apple partition map has no fixed UUIDs to match, and the
+# boot partition's type and name are the same Apple_HFS as the Mac's own
+# volumes. The firmware's bootpath names its partition number, e.g.
+# /pci@f4000000/ata-6@d/disk@0:4,\zImage, on the disk the root is on.
+if [ -r /proc/device-tree/chosen/bootpath ]; then
+	bootpart="$(tr -d '\000' < /proc/device-tree/chosen/bootpath |
+		sed -n 's/^[^:]*:\([0-9][0-9]*\).*/\1/p')"
+	rootdev="$(sed -n 's/.*\broot=\/dev\/\([^ ]*\).*/\1/p' /proc/cmdline)"
+	if [ -n "$bootpart" ] && [ -n "$rootdev" ]; then
+		rootdisk="$(printf '%s' "$rootdev" | sed 's/p\{0,1\}[0-9]*$//')"
+		case "$rootdisk" in
+		*[0-9]) bootdev="${rootdisk}p$bootpart" ;;
+		*) bootdev="$rootdisk$bootpart" ;;
+		esac
+		[ "$NAME" = "$bootdev" ] && exit 0
+	fi
+fi
+
 case "$ACTION" in
 add)
 	[ -b "/dev/$NAME" ] || exit 0
