@@ -21,4 +21,9 @@ export LC_ALL=en_US.UTF-8
 # which does not exist here (no systemd).
 export LIBSEAT_BACKEND=seatd
 
-exec sway -c /etc/sway/config
+# Not exec'd: when Sway exits (EmulationStation's QUIT TO CONSOLE, or
+# $mod+Shift+e), the console gets a shell rather than the login ending and
+# getty's autologin starting the session straight back up. SESSION_LAUNCHED,
+# set by profile.d/sway.sh, keeps that login shell from starting another.
+sway -c /etc/sway/config
+exec "${SHELL:-/bin/sh}" -l
