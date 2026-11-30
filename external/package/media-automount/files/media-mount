@@ -38,7 +38,16 @@ add)
 	exfat|ntfs*)
 		opts="$opts,uid=1000,gid=1000,fmask=0022,dmask=0022" ;;
 	esac
-	mount -o "$opts" "/dev/$NAME" "$dir" 2>/dev/null || rmdir "$dir"
+	# Name the type. busybox mount without -t only tries the filesystems
+	# already in /proc/filesystems, so one built as a module (vfat, hfsplus,
+	# udf) is never loaded and the mount fails; with -t the kernel loads
+	# fs-<type> on demand. blkid calls NTFS "ntfs", whose driver here is
+	# ntfs3. A type the kernel does not know falls back to probing.
+	fstype="$ID_FS_TYPE"
+	[ "$fstype" = ntfs ] && fstype=ntfs3
+	{ [ -n "$fstype" ] && mount -t "$fstype" -o "$opts" "/dev/$NAME" "$dir" 2>/dev/null; } ||
+		mount -o "$opts" "/dev/$NAME" "$dir" 2>/dev/null ||
+		rmdir "$dir"
 	;;
 remove)
 	dir="$(grep "^/dev/$NAME " /proc/mounts | cut -d' ' -f2 | head -1)"
