@@ -1,0 +1,21 @@
+#!/bin/sh
+# Run EmulationStation for the length of the Sway session, from
+# /etc/sway/config.
+#
+# EmulationStation exits whenever it wants restarting: its own restart
+# entry, settings that need one, and returning from Moonlight all quit, as
+# upstream expects the session to start it again. So it is started again,
+# unless it left /tmp/console.please (its QUIT TO CONSOLE entry), in which
+# case Sway exits too and sway-session leaves a shell on the console.
+
+rm -f /tmp/console.please
+while :; do
+	emulationstation "$@"
+	if [ -e /tmp/console.please ]; then
+		rm -f /tmp/console.please
+		break
+	fi
+	# A frontend that cannot start at all would otherwise spin.
+	sleep 1
+done
+exec swaymsg exit
