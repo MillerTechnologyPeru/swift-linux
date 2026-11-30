@@ -1,0 +1,39 @@
+From: Swift Linux <noreply@localhost>
+Subject: [PATCH] backend/drm: fall back to legacy AddFB for XRGB8888 too
+
+On big-endian machines the kernel refuses drmModeAddFB2 unless the
+driver opts into host byte order, which radeon does not, so it fails
+with EOPNOTSUPP and userspace is expected to fall back to the legacy
+drmModeAddFB. wlroots does, but only for ARGB8888 buffers. Compositors
+that scan out XRGB8888, Cage among them, get every primary buffer
+rejected ("Swapchain for output failed test"), retry each frame and
+never light the panel.
+
+Take the fallback for XRGB8888 as well, naming it by depth as Xorg's
+modesetting driver does: 24 for XRGB8888, 32 for ARGB8888.
+---
+--- a/backend/drm/fb.c
++++ b/backend/drm/fb.c
+@@ -61,15 +61,18 @@
+ 
+ 		int ret = drmModeAddFB2(drm->fd, dmabuf->width, dmabuf->height,
+ 			dmabuf->format, handles, dmabuf->stride, dmabuf->offset, &id, 0);
+-		if (ret != 0 && dmabuf->format == DRM_FORMAT_ARGB8888 &&
++		if (ret != 0 && (dmabuf->format == DRM_FORMAT_ARGB8888 ||
++				dmabuf->format == DRM_FORMAT_XRGB8888) &&
+ 				dmabuf->n_planes == 1 && dmabuf->offset[0] == 0) {
+ 			// Some big-endian machines don't support drmModeAddFB2. Try a
+-			// last-resort fallback for ARGB8888 buffers, like Xorg's
+-			// modesetting driver does.
++			// last-resort fallback for ARGB8888 and XRGB8888 buffers, like
++			// Xorg's modesetting driver does: the legacy call names the
++			// format by depth, 32 for ARGB8888 and 24 for XRGB8888.
+ 			wlr_log(WLR_DEBUG, "drmModeAddFB2 failed (%s), falling back to "
+ 				"legacy drmModeAddFB", strerror(-ret));
+ 
+-			uint32_t depth = 32;
++			uint32_t depth =
++				dmabuf->format == DRM_FORMAT_XRGB8888 ? 24 : 32;
+ 			uint32_t bpp = 32;
+ 			ret = drmModeAddFB(drm->fd, dmabuf->width, dmabuf->height, depth,
+ 				bpp, dmabuf->stride[0], handles[0], &id);
