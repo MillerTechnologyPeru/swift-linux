@@ -37,6 +37,19 @@ cookie=$(mcookie)
 # record. Add the selected display for clients once Xwayland reports it.
 xauth -q add :0 MIT-MAGIC-COOKIE-1 "$cookie"
 set -- -fullscreen -nolisten tcp -noreset -auth "$XAUTHORITY" -displayfd 3
+# Rootful Xwayland's screen is 640x480 unless told otherwise; -fullscreen
+# only scales it to the output, blurring everything. Size it to the
+# preferred mode of the first connected display, the one Cage lights.
+for connector in /sys/class/drm/card*-*; do
+	if [ "$(cat "$connector/status" 2>/dev/null)" = connected ]; then
+		geometry=$(head -n 1 "$connector/modes")
+		case "$geometry" in
+		*[!0-9x]* | '') ;;
+		*) set -- "$@" -geometry "$geometry" ;;
+		esac
+		break
+	fi
+done
 if [ "${WLR_RENDERER:-}" = pixman ]; then
 	set -- "$@" -shm
 fi
