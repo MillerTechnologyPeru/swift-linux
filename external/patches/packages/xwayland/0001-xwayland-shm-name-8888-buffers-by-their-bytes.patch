@@ -1,0 +1,37 @@
+From: Swift Linux <noreply@localhost>
+Subject: [PATCH] xwayland-shm: name 8888 buffers by their bytes
+
+wl_shm formats name the bytes in memory, little-endian first, while the
+server's pixmaps hold native 32-bit words. Xwayland labels them
+XRGB8888 and ARGB8888 regardless, which only agrees on little-endian
+hosts. On 32-bit PowerPC the compositor reads every pixel byte-reversed:
+white comes out yellow and blue comes out brown.
+
+On a big-endian host the bytes of 0xAARRGGBB are what wl_shm calls
+BGRA8888 (BGRX8888 without alpha), so label the buffers that way.
+---
+--- a/hw/xwayland/xwayland-shm.c
++++ b/hw/xwayland/xwayland-shm.c
+@@ -202,11 +202,22 @@
+ shm_format_for_depth(int depth)
+ {
+     switch (depth) {
++    /* wl_shm formats name bytes in memory, little-endian first, and the
++     * server's pixmaps hold native 32-bit words: 0xAARRGGBB is A, R, G, B
++     * in memory on a big-endian machine, which wl_shm calls BGRA8888. */
++#if X_BYTE_ORDER == X_BIG_ENDIAN
++    case 32:
++        return WL_SHM_FORMAT_BGRA8888;
++    case 24:
++    default:
++        return WL_SHM_FORMAT_BGRX8888;
++#else
+     case 32:
+         return WL_SHM_FORMAT_ARGB8888;
+     case 24:
+     default:
+         return WL_SHM_FORMAT_XRGB8888;
++#endif
+ #ifdef WL_SHM_FORMAT_RGB565
+     case 16:
+         /* XXX: Check run-time protocol version too */
