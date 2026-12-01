@@ -1,0 +1,187 @@
+# Rebuild the Swift standard libraries in one architecture's toolchain tree
+# and republish that architecture's seed, without the rest of the toolchain.
+#
+# build-toolchain.yml builds every host tool and every architecture's sdk
+# profile before the per-architecture job even starts. When only the target
+# Swift libraries have changed - a patch to the stdlib (the swift package,
+# libswiftCore and the rest) or to swift-foundation - that is hours of
+# stamp-guarded no-ops in front of a few minutes of work. This rebuilds just
+# the named packages in the persistent tree build-toolchain.yml keeps
+# (/mnt/br/output/<arch>), then packages and publishes that tree's seed to
+# the toolchain-latest release exactly as build-toolchain.yml does, so image
+# builds seeded afterwards pick the new libraries up.
+#
+# Buildroot rebuilds a package on a source change only, so each package is
+# dircleaned first. Its previously installed files are removed too:
+# swift-foundation builds against what its last install left in the sysroot
+# and stops at "redefinition of module '_FoundationCShims'" if it is still
+# there (see the toolchain job in build-toolchain.yml).
+name: Rebuild Swift libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: Architecture whose toolchain tree to rebuild in.
+        type: choice
+        default: ppc
+        options: [ppc, x86_64, arm64, armv7, i386]
+      packages:
+        description: >
+          Space-separated target packages to rebuild, in build order.
+        type: string
+        default: 'swift swift-foundation'
+
+# The same tree build-toolchain.yml's per-architecture job uses: never both.
+concurrency:
+  group: toolchain-tree-${{ inputs.arch }}
+  cancel-in-progress: false
+
+env:
+  CCACHE_MAX_SIZE: 20G
+  SHARED_DIR: /mnt/br/shared
+
+jobs:
+  rebuild:
+    name: Rebuild ${{ inputs.packages }} (${{ inputs.arch }})
+    runs-on: [self-hosted, Linux, X64]
+    container:
+      image: docker.io/colemancda/buildroot-swift:latest
+      options: --volume /mnt:/mnt --security-opt label=disable
+    timeout-minutes: 720
+    permissions:
+      contents: write             # uploads assets to the toolchain-latest release
+    env:
+      CCACHE_DIR: /mnt/br/ccache/${{ inputs.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/br-setup
+        with:
+          output-dir: /mnt/br/output/${{ inputs.arch }}
+          arch: ${{ inputs.arch }}
+          ccache-dir: /mnt/br/ccache/${{ inputs.arch }}
+          ccache-max-size: ${{ env.CCACHE_MAX_SIZE }}
+          min-free-gb: '50'
+
+      - name: Read the Swift version
+        id: ver
+        run: |
+          set -eu
+          v=$(sed -n 's/^SWIFT_VERSION *= *//p' swift/package/swift/swift.mk | head -1)
+          [ -n "$v" ] || { echo "no SWIFT_VERSION in swift/package/swift/swift.mk" >&2; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch the shared host-swift
+        uses: ./.github/actions/host-swift
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          build-dir: /mnt/br/output/${{ inputs.arch }}/build
+          shared-dir: ${{ env.SHARED_DIR }}
+          version: ${{ steps.ver.outputs.version }}
+
+      - name: Rebuild the packages
+        env:
+          PACKAGES: ${{ inputs.packages }}
+        run: |
+          set -eu
+          [ -d "$BR_O/build" ] || { echo "$BR_O has no build tree: run build-toolchain.yml first" >&2; exit 1; }
+          for p in $PACKAGES; do
+            # Take back what the last build installed, so the rebuild does not
+            # compile against its own stale headers and module maps.
+            for spec in packages-file-list-staging.txt:staging packages-file-list.txt:target; do
+              list="$BR_O/build/${spec%%:*}"
+              root="$BR_O/${spec#*:}"
+              [ -f "$list" ] || continue
+              n=$(awk -F, -v p="$p" '$1 == p' "$list" | wc -l)
+              echo "removing $n files $p installed to ${spec#*:}"
+              awk -F, -v p="$p" '$1 == p { sub(/^[^,]*,/, ""); print }' "$list" |
+                while IFS= read -r f; do rm -f "$root/$f"; done
+            done
+            make -C "$BR_B" O="$BR_O" BR2_EXTERNAL="$BR_EXT" \
+              BR2_DL_DIR=/mnt/br/dl "$p-dirclean"
+          done
+          FORCE_UNSAFE_CONFIGURE=1 make -C "$BR_B" O="$BR_O" BR2_EXTERNAL="$BR_EXT" \
+            BR2_DL_DIR=/mnt/br/dl BR2_CCACHE_DIR="$CCACHE_DIR" -j"$BR_JOBS" $PACKAGES
+
+      # The same packaging as build-toolchain.yml's toolchain job; see the
+      # comments there for why each exclusion exists.
+      - name: Package output tree
+        run: |
+          set -eu
+          A=${{ inputs.arch }}
+          O=/mnt/br/output/$A
+          S=/mnt/br/pkg/$A
+          rm -rf "$S"
+          mkdir -p "$S/build"
+          if ! find "$O" -mindepth 1 -maxdepth 1 ! -name build -exec cp -al {} "$S"/ \; ; then
+            echo "hardlinking failed (different filesystem?); falling back to a full copy" >&2
+            rm -rf "$S"
+            mkdir -p "$S/build"
+            find "$O" -mindepth 1 -maxdepth 1 ! -name build -exec cp -a {} "$S"/ \;
+          fi
+          find "$O/build" -mindepth 1 -maxdepth 1 -type f -exec cp -a {} "$S/build"/ \;
+          KCONFIG_PKGS="at91bootstrap3 barebox busybox linux linux-backports
+                        swupdate ti-k3-r5-loader uboot uclibc xvisor"
+          SKIP="host-icu|host-swift"
+          for p in $KCONFIG_PKGS; do SKIP="$SKIP|$p|host-$p"; done
+          ( cd "$O/build" && find . -mindepth 2 -maxdepth 2 \
+              \( -name '.stamp_*' -o -name '.br2_*' -o -name '.applied_patches_list' \) \
+              -print | grep -vE "^\./($SKIP)-" \
+              | tr '\n' '\0' | tar --null -T - -cf - ) | tar -C "$S/build" -xf -
+          du -sh "$S"
+          tar -C /mnt/br/pkg --zstd -cf /mnt/br/toolchain-$A.tar.zst "$A"
+          rm -rf "$S"
+          split -b 1900M -d /mnt/br/toolchain-$A.tar.zst \
+            /mnt/br/toolchain-$A.tar.zst.part
+          rm /mnt/br/toolchain-$A.tar.zst
+          ls -lh /mnt/br/toolchain-$A.tar.zst.part*
+
+      - name: Publish to the toolchain-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          A=${{ inputs.arch }}
+          for f in $(cd /mnt/br && ls toolchain-$A.tar.zst.part*); do
+            ok=
+            for attempt in 1 2 3 4 5; do
+              if gh release upload toolchain-latest "/mnt/br/$f" \
+                   --repo "$GITHUB_REPOSITORY" --clobber; then
+                ok=yes
+                break
+              fi
+              echo "upload of $f failed (attempt $attempt of 5), retrying" >&2
+              sleep $((attempt * 30))
+            done
+            [ -n "$ok" ] || { echo "giving up on $f - the release is now missing this part" >&2; exit 1; }
+          done
+
+          gh release view toolchain-latest --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[] | "\(.name) \(.size)"' > /tmp/assets.$$
+          for f in $(cd /mnt/br && ls toolchain-$A.tar.zst.part*); do
+            want=$(stat -c %s "/mnt/br/$f")
+            got=$(awk -v n="$f" '$1 == n { print $2 }' /tmp/assets.$$)
+            [ "$got" = "$want" ] || {
+              echo "$f is ${got:-absent} on the release, expected $want bytes" >&2
+              rm -f /tmp/assets.$$
+              exit 1
+            }
+          done
+          rm -f /tmp/assets.$$
+
+          keep=$(cd /mnt/br && ls toolchain-$A.tar.zst.part* | tr '\n' ' ')
+          for a in $(gh release view toolchain-latest --repo "$GITHUB_REPOSITORY" \
+                      --json assets --jq '.assets[].name' \
+                      | grep "^toolchain-$A\." || true); do
+            case " $keep " in
+              *" $a "*) ;;
+              *) echo "removing stale asset $a"
+                 gh release delete-asset toolchain-latest "$a" --repo "$GITHUB_REPOSITORY" -y ;;
+            esac
+          done
+          rm -f /mnt/br/toolchain-$A.tar.zst.part*
+
+      - name: Return the workspace to the runner user
+        if: always()
+        run: chown -R "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE" || true
