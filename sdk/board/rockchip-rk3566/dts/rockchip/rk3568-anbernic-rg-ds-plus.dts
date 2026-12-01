@@ -41,7 +41,7 @@
 			reg = <0>;
 			abs-flat = <32>;
 			abs-fuzz = <32>;
-			abs-range = <940 15>;
+			abs-range = <856 98>;
 			linux,code = <ABS_X>;
 		};
 
@@ -49,7 +49,7 @@
 			reg = <1>;
 			abs-flat = <32>;
 			abs-fuzz = <32>;
-			abs-range = <15 940>;
+			abs-range = <98 856>;
 			linux,code = <ABS_Y>;
 		};
 	};
@@ -81,7 +81,7 @@
 		compatible = "simple-battery";
 		charge-full-design-microamp-hours = <4247000>;
 		charge-term-current-microamp = <300000>;
-		constant-charge-current-max-microamp = <10000000>;
+		constant-charge-current-max-microamp = <1500000>;
 		constant-charge-voltage-max-microvolt = <4350000>;
 		factory-internal-resistance-micro-ohms = <80000>;
 		precharge-current-microamp = <180000>;
@@ -812,8 +812,6 @@
 			};
 		};
 	};
-
-	/* invensense,icm42607p at 0x68 */
 };
 
 &i2c5 {
