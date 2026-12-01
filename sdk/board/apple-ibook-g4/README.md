@@ -45,6 +45,17 @@ kernel to `SwiftBoot` as `zImage` and set `root=/dev/sda5` in the copy
 of `ofboot.b` on that volume. From Leopard, unmount `disk0s5` before
 writing the EROFS image to `/dev/rdisk0s5`.
 
+Once the boot line is in place, `install-internal.command` installs or
+updates a build from Leopard. Copy it into a folder with the build's
+`zImage.pmac` (or `zImage`) and `rootfs.erofs` - every build leaves it in
+`images/` beside them - and double-click it, or run it from Terminal. It
+finds the boot volume (`LinuxBoot` or `SwiftBoot`, or `BOOT_VOLUME=<name>`),
+writes the root image to the partition the boot line's `root=/dev/sdaN`
+names (`disk0sN`), replaces the kernel (keeping the old one as
+`zImage.previous`), and reads both back to verify them. It will not write
+to the running Mac OS X volume, the boot volume, or a partition too small
+for the image. `--dry-run` shows what it would do without writing.
+
 The stock kernel wrapper, linked at `0x400000`, failed with `CLAIM failed`
 on this iBook: its 7 MiB image overlaps the firmware's `0x800000`
 `load-base`, where Open Firmware has already loaded the file. The board's
