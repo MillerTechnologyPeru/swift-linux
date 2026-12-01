@@ -1,0 +1,28 @@
+#!/bin/sh
+# Start a wlmaker session for the current user: the Window Maker-style
+# Wayland compositor from frontend/wlmaker.config. Set up as sway-session
+# sets up Sway: seatd for non-root DRM and input, a UTF-8 locale for foot.
+#
+# wlmaker starts foot itself (Autostart in /etc/xdg/wlmaker/Config.plist),
+# and X11 programs run under Xwayland, which wlmaker starts only when asked.
+
+XDG_RUNTIME_DIR="/tmp/xdg-$(id -u)"
+export XDG_RUNTIME_DIR
+mkdir -p "${XDG_RUNTIME_DIR}"
+chmod 0700 "${XDG_RUNTIME_DIR}"
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=wlmaker
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+export LIBSEAT_BACKEND=seatd
+
+set --
+if [ -x /usr/bin/Xwayland ]; then
+	set -- --start_xwayland
+fi
+
+# Not exec'd, as with sway-session: when wlmaker exits, the console gets a
+# shell rather than getty's autologin starting the session straight back
+# up. SESSION_LAUNCHED, set by profile.d/sway.sh, keeps that login shell
+# from starting another.
+wlmaker "$@"
+exec "${SHELL:-/bin/sh}" -l
