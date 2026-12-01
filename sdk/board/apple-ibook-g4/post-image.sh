@@ -64,4 +64,8 @@ rm -rf "$BOOT" "$HOME"
 echo "post-image: ${OUT} (Apple partition map, Open Firmware boot from USB)"
 echo "$table"
 
+# The installer for the internal disk, which reads the kernel and root image
+# from beside itself (see README.md).
+install -m 0755 "${BOARD_DIR}/install-internal.command" "${BINARIES_DIR}/install-internal.command"
+
 sh "${BOARD_DIR}/../common/post-image-finalize.sh" "${BINARIES_DIR}" "ppc"
