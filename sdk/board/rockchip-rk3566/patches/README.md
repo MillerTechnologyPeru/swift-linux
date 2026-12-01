@@ -22,6 +22,7 @@ review:
 | `patches/linux/` (35) | `projects/ROCKNIX/devices/RK3566/patches/linux/` |
 | `../patches-mainline-rockchip/linux/` (6) | `projects/ROCKNIX/packages/linux/patches/mainline-rockchip/` |
 | `../dts/rockchip/` (4) | `projects/ROCKNIX/devices/RK3566/linux/dts/rockchip/` |
+| `../patches-generic-dsi/linux/` (1) | `projects/ROCKNIX/packages/linux-drivers/generic-dsi/sources/panel-generic-dsi.c` |
 | `../linux.aarch64.conf` | `projects/ROCKNIX/devices/RK3566/linux/linux.aarch64.conf` |
 | `patches/uboot/2026.01/*.patch` | `projects/ROCKNIX/devices/RK3566/packages/u-boot-Specific/patches/` |
 | `external/package/rk3566-loader` | `projects/ROCKNIX/bootloader/rkhelper` (the RK3566 branch) and `packages/tools/rkbin` (same commit) |
@@ -29,6 +30,28 @@ review:
 `common.config` lists the patch directories in the order upstream applies them
 to RK3566 (`PKG_PATCH_DIRS` in `packages/linux/package.mk`): the mainline set,
 the device set, then the Rockchip rk817 charger/battery fixes.
+
+### Newer than the family sync
+
+Two pieces track upstream's `next` at `1f45841` (2026-12-01) rather than
+`21d9dc6`. Both are byte-identical to upstream at that commit:
+
+- `../dts/rockchip/rk3568-anbernic-rg-ds.dts` and `-plus.dts`. Upstream's
+  later fixes for these devices are the battery's charge-current limit
+  (1.5 A, not 10 A) and recalibrated stick ranges, plus an IMU node. They
+  touch only these files, and both still compile against 7.2.11. The IMU
+  node binds nothing here: its `inv_icm42607` driver is only in upstream's
+  7.3 kernel.
+- `../patches-generic-dsi/`: upstream's generic DSI panel driver, which
+  drives the RG DS panels (and the X35S and RGB20 Pro device trees in
+  `patches/linux/`). Upstream does not ship it as a patch. Its kernel build
+  copies `panel-generic-dsi.c` into `drivers/gpu/drm/panel/` after every
+  patch has applied, then appends `obj-y += panel-generic-dsi.o` to that
+  directory's Makefile. The single patch here does the same, so it comes
+  last in `BR2_GLOBAL_PATCH_DIR`.
+
+Upstream has since moved RK3566 to Linux 7.3.5. The rest of the family stays
+at `21d9dc6` and 7.2.11 until a full resync.
 
 The `mainline` and `mainline-rockchip` sets are, at this sync, identical to
 the RK3326 family's copies (`../../rockchip-rk3326/patches-mainline*`). They
@@ -100,9 +123,9 @@ rather than one image per family:
 - The card is GPT, with the partition UUIDs every image here uses (boot,
   root-a, root-b, data), and root is an EROFS slot rather than upstream's
   squashfs-in-FAT.
-- Only the X55's U-Boot is built. The family's other boards that upstream
-  boots with the "Generic" U-Boot (RGxx3 board code, its own four patches) are
-  not set up for it here.
+- Only the "Specific" U-Boot is built. Upstream boots the X55 and the RG DS
+  with it. The family's other boards that upstream boots with the "Generic"
+  U-Boot (RGxx3 board code, its own four patches) are not set up for it here.
 
 ## What was left out, and why
 
