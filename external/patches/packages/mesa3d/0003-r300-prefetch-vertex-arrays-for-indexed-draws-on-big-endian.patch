@@ -1,0 +1,43 @@
+From: Swift Linux <noreply@localhost>
+Subject: [PATCH] r300: prefetch vertex arrays for indexed draws on big-endian
+
+An iBook G4 (Mobility Radeon 9600, RV350, over PCI GART) locks up its
+GPU on indexed draws whose vertex buffer is in GTT: glmark2's ideas
+scene hangs on its second frame, and a single 8-index triangle strip is
+enough. The same draws complete from VRAM, and unindexed draws from the
+same GTT buffers complete too; the difference is the vertex cache
+prefetch that 3D_LOAD_VBPNTR requests only for unindexed draws.
+
+Request it for indexed draws on big-endian as well. The draws then
+complete and match their unindexed images pixel for pixel, and all of
+glmark2 runs (ideas at 84 FPS) where it used to stop the machine.
+---
+--- a/src/gallium/drivers/r300/r300_emit.c	2026-12-01 00:01:26.917466835 -0500
++++ b/src/gallium/drivers/r300/r300_emit.c	2026-12-01 00:01:26.933466835 -0500
+@@ -7,6 +7,7 @@
+ /* r300_emit: Functions for emitting state. */
+ 
+ #include "util/format/u_format.h"
++#include "util/u_endian.h"
+ #include "util/u_math.h"
+ 
+ #include "r300_context.h"
+@@ -1038,9 +1039,17 @@
+     unsigned size1, size2, offset1, offset2, stride1, stride2;
+     CS_LOCALS(r300);
+ 
++    /* The vertex cache prefetches the arrays for unindexed draws. Indexed
++     * draws fetch vertices one at a time instead, and on big-endian
++     * PowerMacs (an RV350 in an iBook G4, over PCI GART) that locks up the
++     * GPU within a few draws whenever the vertex buffer is in GTT. Prefetch
++     * there too: the draws then complete and match their unindexed images.
++     */
++    bool prefetch = !indexed || UTIL_ARCH_BIG_ENDIAN;
++
+     BEGIN_CS(2 + packet_size + vertex_array_count * 2);
+     OUT_CS_PKT3(R300_PACKET3_3D_LOAD_VBPNTR, packet_size);
+-    OUT_CS(vertex_array_count | (!indexed ? R300_VC_FORCE_PREFETCH : 0));
++    OUT_CS(vertex_array_count | (prefetch ? R300_VC_FORCE_PREFETCH : 0));
+ 
+     if (instance_id == -1) {
+         /* Non-instanced arrays. This ignores instance_divisor and instance_id. */
