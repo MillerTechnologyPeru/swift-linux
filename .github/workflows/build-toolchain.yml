@@ -131,6 +131,25 @@ on:
         required: false
         default: ''
         type: string
+      rebuild:
+        description: >
+          Space-separated target packages to dirclean in the per-arch trees
+          (rebuild_arches) before the sdk profile is built - e.g. "icu
+          swift swift-foundation". Buildroot rebuilds a package on a source
+          change only, so a change to its .mk (an install hook, an option)
+          or a patch added after it was built is otherwise never compiled
+          into the release these trees publish, and every image seeded
+          from it inherits the old build. Image builds cannot rebuild these
+          themselves: the seed owns them.
+        required: false
+        default: ''
+        type: string
+      rebuild_arches:
+        description: >
+          Space-separated architectures whose trees get the rebuild above.
+        required: false
+        default: 'ppc'
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -1047,8 +1066,20 @@ jobs:
           version: ${{ needs['host-swift'].outputs.version }}
 
       - name: Build the rest of the sdk profile
+        env:
+          REBUILD: ${{ inputs.rebuild || '' }}
+          REBUILD_ARCHES: ${{ inputs.rebuild_arches || 'ppc' }}
         run: |
           set -eu
+          case " $REBUILD_ARCHES " in
+          *" ${{ matrix.arch }} "*)
+            for p in $REBUILD; do
+              echo "dircleaning $p (rebuild requested)"
+              make -C "$BR_B" O="$BR_O" BR2_EXTERNAL="$BR_EXT" \
+                BR2_DL_DIR=/mnt/br/dl "$p-dirclean"
+            done
+            ;;
+          esac
           # Buildroot applies patches once, at extract time, and never looks
           # at them again. On this persistent tree, a package that failed to
           # build keeps its old extract, so the patch that fixes it - merged
