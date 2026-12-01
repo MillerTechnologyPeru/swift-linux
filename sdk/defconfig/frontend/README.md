@@ -23,6 +23,7 @@ duplicates the default.
 | `minimal.config` | bring-up: verifying a board boots, and short build cycles | working |
 | `gmenu2x.config` | armv5 / devices with no OpenGL ES (framebuffer) | definition only |
 | `jwm.config` | lightweight X11 desktop on Cage and rootful Xwayland, with xterm | tty1 autologin |
+| `wlmaker.config` | Window Maker-style Wayland desktop: wlmaker's dock, clip and root menu, with foot | packaged, cross-compiles for 32-bit PowerPC; not yet booted |
 | `xfce.config` | desktop use: XFCE on X.org, Chicago95 theme by default | packaged + kconfig-validated, not yet booted |
 | `gnome.config` | desktop x86_64/arm64 machines | working: builds, boots to a gdm greeter (no autologin), and logs in to a GL-accelerated GNOME session; `util/boot-verify.sh` checks the whole path |
 | `phosh.config` | Android-phone form factors (oneplus-*, xiaomi-*) | placeholder: Buildroot has no phosh/phoc packages |
