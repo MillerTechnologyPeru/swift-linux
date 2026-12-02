@@ -12,3 +12,39 @@ TARGET_DIR="$1"
 rm -f "${TARGET_DIR}/etc/hostname" "${TARGET_DIR}/etc/hosts"
 ln -s /run/hostname "${TARGET_DIR}/etc/hostname"
 ln -s /run/hosts "${TARGET_DIR}/etc/hosts"
+
+# Passwords, kept on the data partition. /etc/shadow is a symlink to
+# /run/shadow, which S15data points at /data/lib/shadow - or, when /data cannot
+# be mounted, makes a copy of the image's own, so a console login still works.
+# The image's shadow, with the accounts mkusers has just added, moves to
+# /usr/share/swift-linux/shadow: S15data seeds the kept copy from it, and adds
+# the accounts a newer image brings.
+if [ -f "${TARGET_DIR}/etc/shadow" ] && [ ! -L "${TARGET_DIR}/etc/shadow" ]; then
+	mkdir -p "${TARGET_DIR}/usr/share/swift-linux"
+	mv "${TARGET_DIR}/etc/shadow" "${TARGET_DIR}/usr/share/swift-linux/shadow"
+	chmod 0600 "${TARGET_DIR}/usr/share/swift-linux/shadow"
+	ln -s /run/shadow "${TARGET_DIR}/etc/shadow"
+fi
+# passwd is BusyBox's, which writes through those symlinks to the real file.
+# shadow-utils' - installed for podman's newuidmap - writes its temporary and
+# lock files beside /etc/shadow, on the read-only rootfs, and always failed.
+# BusyBox is not setuid, so a password is changed as root: sudo passwd user.
+if [ -x "${TARGET_DIR}/bin/busybox" ]; then
+	ln -sf /bin/busybox "${TARGET_DIR}/usr/bin/passwd"
+fi
+
+# The time zone, kept on the data partition: /etc/localtime and /etc/timezone
+# are symlinks into /data/lib, which S15data seeds with the image's own zone,
+# recorded here as /usr/share/swift-linux/timezone. Before /data is mounted
+# they dangle, which the C library reads as UTC. To change it:
+#   ln -sf /usr/share/zoneinfo/America/Lima /data/lib/localtime
+#   echo America/Lima > /data/lib/timezone
+if [ ! -L "${TARGET_DIR}/etc/timezone" ] || [ ! -f "${TARGET_DIR}/usr/share/swift-linux/timezone" ]; then
+	mkdir -p "${TARGET_DIR}/usr/share/swift-linux"
+	zone=$(cat "${TARGET_DIR}/etc/timezone" 2>/dev/null || true)
+	[ -n "${zone}" ] || zone=Etc/UTC
+	echo "${zone}" > "${TARGET_DIR}/usr/share/swift-linux/timezone"
+	rm -f "${TARGET_DIR}/etc/localtime" "${TARGET_DIR}/etc/timezone"
+	ln -s /data/lib/localtime "${TARGET_DIR}/etc/localtime"
+	ln -s /data/lib/timezone "${TARGET_DIR}/etc/timezone"
+fi
