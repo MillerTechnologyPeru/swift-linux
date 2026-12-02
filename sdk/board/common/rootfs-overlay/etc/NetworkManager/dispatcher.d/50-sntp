@@ -1,0 +1,17 @@
+#!/bin/sh
+# Set the clock once a connection is up, as S48sntp did at boot.
+#
+# At boot it ran before NetworkManager had connected, so it always failed
+# ("pool.ntp.org lookup error"). ntpd keeps the clock right from there; this
+# is the one-shot step that gets it right first, for TLS and logins that
+# check certificate dates. Run in the background, as the dispatcher waits on
+# its scripts.
+
+[ "$2" = "up" ] || exit 0
+
+[ ! -r /etc/default/sntp ] || . /etc/default/sntp
+SNTP_SERVERS="${SNTP_SERVERS:-pool.ntp.org}"
+SNTP_ARGS="${SNTP_ARGS:--Ss -M 128}"
+
+( /usr/bin/sntp ${SNTP_ARGS} -K /tmp/kod ${SNTP_SERVERS} 2>&1 \
+	| logger -t sntp ) &
