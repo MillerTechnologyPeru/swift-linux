@@ -114,3 +114,29 @@ rm -f "${TARGET_DIR}/etc/runlevels/boot/seedrng"
 # Verified in QEMU against the image the nightly published: S01seedrng ran
 # and failed, S16seedrng ran afterwards and is the one that matters.
 rm -f "${TARGET_DIR}/etc/init.d/S01seedrng"
+
+# Tunki Linux, not Buildroot, in /etc/os-release, which Buildroot writes
+# before this runs. ID_LIKE keeps tools that know Buildroot working, and
+# BUILD_ID and HW_BOARD say which build and board an image is, as ROCKNIX's
+# os-release does.
+SWIFT_LINUX_DIR="$(cd "$(dirname "$0")/../../.." && pwd)"
+build_id=$(git -C "${SWIFT_LINUX_DIR}" rev-parse --short=12 HEAD 2>/dev/null || true)
+board=$(readlink "${TARGET_DIR}/usr/share/boardinfo/current" 2>/dev/null || true)
+{
+	echo 'NAME="Tunki Linux"'
+	echo 'ID=tunki'
+	echo 'ID_LIKE=buildroot'
+	echo 'PRETTY_NAME="Tunki Linux"'
+	echo 'HOME_URL="https://github.com/MillerTechnologyPeru/swift-linux"'
+	[ -n "${build_id}" ] && echo "BUILD_ID=${build_id}"
+	[ -n "${board}" ] && echo "HW_BOARD=${board}"
+} > "${TARGET_DIR}/usr/lib/os-release"
+ln -sf ../usr/lib/os-release "${TARGET_DIR}/etc/os-release"
+
+# The image's default hostname, BR2_TARGET_GENERIC_HOSTNAME, which Buildroot
+# writes to /etc/hostname, for OpenRC's hostname service to set from
+# /etc/conf.d/hostname in the boot runlevel and for S16hostname to fall back
+# to. post-fakeroot.sh makes /etc/hostname a symlink to S16hostname's
+# /run/hostname in the image.
+default_hostname=$(cat "${TARGET_DIR}/etc/hostname")
+sed -i "s/^hostname=.*/hostname=\"${default_hostname}\"/" "${TARGET_DIR}/etc/conf.d/hostname"
