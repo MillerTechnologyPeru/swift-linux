@@ -88,6 +88,23 @@ rm -rf "${TARGET_DIR}/var/lib/connman" \
 # runlevel - the symlink is baked in.
 rm -f "${TARGET_DIR}/etc/runlevels/boot/mtab"
 
+# Two gettys at most: tty1's autologin, and the configured port's (a serial
+# console on the boards that have one). Buildroot links agetty.<port> into
+# the default runlevel and never unlinks one from an earlier configuration,
+# so a persistent tree whose port changed keeps starting the old getty too.
+# The handhelds' tty0, a getty on whichever VT is in front, hung up tty1's
+# autologin session as it started its frontend and left a login prompt.
+getty_port=$(sed -n 's/^BR2_TARGET_GENERIC_GETTY_PORT="\(.*\)"$/\1/p' "${BR2_CONFIG}" 2>/dev/null)
+if [ -n "${getty_port}" ]; then
+	for link in "${TARGET_DIR}"/etc/runlevels/default/agetty.*; do
+		[ -e "${link}" ] || [ -L "${link}" ] || continue
+		case "${link##*/}" in
+			agetty.tty1 | "agetty.${getty_port}") ;;
+			*) rm -f "${link}" ;;
+		esac
+	done
+fi
+
 # OpenRC mounts the unified cgroup2 hierarchy on /sys/fs/cgroup during
 # sysinit, so the cgroupfs service Buildroot installs for non-systemd
 # inits (S30cgroupfs2, from the podman selection) always fails with
