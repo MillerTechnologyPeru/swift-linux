@@ -7,11 +7,13 @@
 # check certificate dates. Run in the background, as the dispatcher waits on
 # its scripts.
 
-[ "$2" = "up" ] || exit 0
+# Loopback comes "up" too, before there is a route or a DNS server.
+[ "$2" = "up" ] && [ "$1" != "lo" ] || exit 0
 
 [ ! -r /etc/default/sntp ] || . /etc/default/sntp
 SNTP_SERVERS="${SNTP_SERVERS:-pool.ntp.org}"
 SNTP_ARGS="${SNTP_ARGS:--Ss -M 128}"
 
-( /usr/bin/sntp ${SNTP_ARGS} -K /tmp/kod ${SNTP_SERVERS} 2>&1 \
-	| logger -t sntp ) &
+# sntp logs to syslog itself; its kiss-o'-death cache must exist already.
+touch /tmp/kod
+/usr/bin/sntp ${SNTP_ARGS} -K /tmp/kod ${SNTP_SERVERS} >/dev/null 2>&1 &
