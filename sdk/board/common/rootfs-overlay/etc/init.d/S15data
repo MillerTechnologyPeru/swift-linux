@@ -195,7 +195,50 @@ move_tmp_to_data() {
 	[ ! -x /etc/init.d/S01syslogd ] || /etc/init.d/S01syslogd restart >/dev/null 2>&1 || true
 }
 
+# Passwords and the time zone, which the image links into /run and /data/lib
+# (see post-fakeroot.sh): /etc is on the read-only rootfs.
+#
+# /etc/shadow -> /run/shadow, first a copy of the image's own, so a console
+# login works whether or not /data mounts; then, once it has, a symlink to
+# /data/lib/shadow, seeded from the image's and given the accounts a newer
+# image adds. passwd (BusyBox's) follows the symlinks and writes the real file.
+IMAGE_SHADOW=/usr/share/swift-linux/shadow
+IMAGE_TIMEZONE=/usr/share/swift-linux/timezone
+
+image_shadow() {
+	[ -f "${IMAGE_SHADOW}" ] || return 0
+	[ -e /run/shadow ] || [ -L /run/shadow ] && return 0
+	cp "${IMAGE_SHADOW}" /run/shadow
+	chmod 0600 /run/shadow
+}
+
+keep_shadow_and_timezone() {
+	mkdir -p "${DATA}/lib"
+	if [ -f "${IMAGE_SHADOW}" ]; then
+		kept="${DATA}/lib/shadow"
+		if [ ! -f "${kept}" ]; then
+			cp "${IMAGE_SHADOW}" "${kept}"
+		else
+			while IFS= read -r line; do
+				grep -q "^${line%%:*}:" "${kept}" || echo "${line}" >> "${kept}"
+			done < "${IMAGE_SHADOW}"
+		fi
+		chown root:root "${kept}"
+		chmod 0600 "${kept}"
+		rm -f /run/shadow
+		ln -s "${kept}" /run/shadow
+	fi
+
+	if [ -f "${IMAGE_TIMEZONE}" ]; then
+		[ -e "${DATA}/lib/localtime" ] || [ -L "${DATA}/lib/localtime" ] || \
+			ln -s "/usr/share/zoneinfo/$(cat "${IMAGE_TIMEZONE}")" "${DATA}/lib/localtime"
+		[ -f "${DATA}/lib/timezone" ] || cp "${IMAGE_TIMEZONE}" "${DATA}/lib/timezone"
+	fi
+}
+
 start() {
+	image_shadow
+
 	if [ -f /etc/swift-linux/apm-data ]; then
 		mount_apm_data || return 1
 	else
@@ -203,6 +246,7 @@ start() {
 	fi
 
 	move_tmp_to_data
+	keep_shadow_and_timezone
 
 	# Persist the default user's home directory on the data partition.
 	mkdir -p "${DATA}/home"
