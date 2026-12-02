@@ -1,6 +1,9 @@
-# Tunki OS
+# Tunki Linux
 
-<img width="400" height="400" alt="Logo" src="https://github.com/user-attachments/assets/bd46580f-f861-450a-a64a-2cc1e36da020" />
+<img width="512" height="512" alt="tunki-blue-icon-clean" src="https://github.com/user-attachments/assets/25f61a96-fa5a-457a-bd68-02611636a895" />
+
+<img width="1024" height="768" alt="image" src="https://github.com/user-attachments/assets/504608bf-fe09-4584-81ca-7f2b9d6b7845" />
+
 
 A small Linux distribution with the Swift runtime built in, and a Swift SDK for
 cross-compiling applications to it.
