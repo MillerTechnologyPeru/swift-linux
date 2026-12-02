@@ -164,12 +164,45 @@ mount_apm_data() {
 	mount -t tmpfs -o mode=0755 tmpfs "${DATA}"
 }
 
+# /tmp on the data partition rather than in RAM. It holds more than its name
+# says: /var/log, /var/cache, /var/spool and /var/tmp all point into it, and
+# on the handhelds RAM is the scarce resource and the card is not. It is
+# still emptied on every boot, but the last boot's /tmp - its system log
+# included - is kept as /data/tmp.last until the next one, so a boot that
+# went wrong can be read after the fact.
+#
+# fstab's tmpfs is mounted first and stays the fallback: when /data is
+# itself in RAM, or this fails, /tmp is left as it is. What is already in it
+# (syslogd started before this, writing /var/log/messages) is copied across,
+# the tmpfs is detached, and syslogd is restarted to reopen its log on the
+# disk. /run stays in RAM: OpenRC, udev and dbus use it from the start of
+# boot, long before /data is mounted.
+move_tmp_to_data() {
+	[ "$(awk -v m="${DATA}" '$2 == m { print $3 }' /proc/mounts)" != tmpfs ] || return 0
+
+	rm -rf "${DATA}/tmp.last"
+	[ ! -d "${DATA}/tmp" ] || mv "${DATA}/tmp" "${DATA}/tmp.last"
+	mkdir -p "${DATA}/tmp" || return 0
+	chmod 1777 "${DATA}/tmp"
+	cp -a /tmp/. "${DATA}/tmp/" 2>/dev/null || true
+
+	umount -l /tmp 2>/dev/null || true
+	if ! mount -o bind "${DATA}/tmp" /tmp; then
+		mount -t tmpfs -o mode=1777 tmpfs /tmp
+		return 0
+	fi
+	mount -o remount,bind,nosuid,nodev /tmp 2>/dev/null || true
+	[ ! -x /etc/init.d/S01syslogd ] || /etc/init.d/S01syslogd restart >/dev/null 2>&1 || true
+}
+
 start() {
 	if [ -f /etc/swift-linux/apm-data ]; then
 		mount_apm_data || return 1
 	else
 		mount_gpt_data || return 0
 	fi
+
+	move_tmp_to_data
 
 	# Persist the default user's home directory on the data partition.
 	mkdir -p "${DATA}/home"
@@ -326,6 +359,8 @@ stop() {
 	umount /var/lib/NetworkManager 2>/dev/null || true
 	umount /var/lib/flatpak 2>/dev/null || true
 	umount /home 2>/dev/null || true
+	# /tmp's files are open until the very end; detach it so /data can go.
+	umount -l /tmp 2>/dev/null || true
 	umount "${DATA}" 2>/dev/null || true
 	umount /boot 2>/dev/null || true
 }
