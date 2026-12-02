@@ -1,0 +1,20 @@
+#!/bin/sh
+#
+# resolv-conf - create an empty /run/resolv.conf before NetworkManager starts.
+#
+# /etc/resolv.conf is a symlink to it, on tmpfs, which NetworkManager writes
+# once DHCP has given it DNS servers (conf.d/10-resolv-conf.conf). Until then
+# the symlink dangled, and avahi-daemon, starting in the meantime, failed to
+# open it ("chroot.c: open() failed"). An empty file means no servers yet.
+
+case "$1" in
+	start)
+		[ -e /run/resolv.conf ] || : > /run/resolv.conf
+		;;
+	stop|restart|reload)
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"
+		exit 1
+		;;
+esac
