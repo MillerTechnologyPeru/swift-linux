@@ -117,6 +117,12 @@ rm -f "${TARGET_DIR}/etc/init.d/S30cgroupfs2"
 # every boot. S16seedrng does the same job afterwards against /data, where
 # the seed can actually persist - drop the boot-runlevel copy.
 rm -f "${TARGET_DIR}/etc/runlevels/boot/seedrng"
+
+# ntp's S48sntp sets the clock once at boot, before NetworkManager has a
+# connection, so it always failed ("pool.ntp.org lookup error"). The same
+# one-shot step runs from NetworkManager's dispatcher when a connection comes
+# up (/etc/NetworkManager/dispatcher.d/50-sntp); ntpd keeps time after it.
+rm -f "${TARGET_DIR}/etc/init.d/S48sntp"
 # And the SysV half of the same thing, which the line above does not reach.
 # urandom-scripts installs /etc/init.d/S01seedrng; it is not selected any
 # more (BR2_PACKAGE_INITSCRIPTS comes with BR2_INIT_BUSYBOX, and this is
