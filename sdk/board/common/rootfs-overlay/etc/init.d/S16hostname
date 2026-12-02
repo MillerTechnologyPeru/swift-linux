@@ -1,0 +1,72 @@
+#!/bin/sh
+# Name the system after its hardware, unless the user has named it.
+#
+# The name comes from, in order:
+#
+#   1. /data/lib/hostname, the user's own name for the system, which stays
+#      across boots and image updates:
+#
+#        echo mybook | sudo tee /data/lib/hostname
+#
+#   2. The hardware's model, as fastfetch shows it for Host: the device
+#      tree's model (PowerBook6,7, Anbernic RG35XX H) or, without one, the
+#      DMI product name (OptiPlex 7020), lowercased with everything but
+#      letters and digits made a hyphen: powerbook6-7, anbernic-rg35xx-h,
+#      optiplex-7020.
+#
+#   3. The image's default, BR2_TARGET_GENERIC_HOSTNAME, which post-build.sh
+#      keeps in /etc/conf.d/hostname. OpenRC's hostname service sets it in
+#      the boot runlevel, before the data partition is mounted.
+#
+# The rootfs is read-only, so /etc/hostname and /etc/hosts are symlinks to
+# /run/hostname and /run/hosts, which this writes. /etc/hosts maps the name
+# to 127.0.1.1: there is no nss-myhostname to resolve it otherwise, and sudo
+# warns when it cannot. Runs after S15data, which mounts /data, and before
+# S30dbus-daemon, S45NetworkManager and S50avahi-daemon, which take the name
+# from the kernel as they start.
+
+OVERRIDE=/data/lib/hostname
+
+# A hostname made of a model name: lowercase letters, digits and single
+# hyphens, at most 63 characters, none at either end.
+sanitize() {
+	tr -d '\000' | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9]\{1,\}/-/g' -e 's/^-*//' | cut -c1-63 | sed -e 's/-*$//'
+}
+
+# The hardware's model, or nothing for placeholders firmware leaves in DMI.
+model() {
+	if [ -r /sys/firmware/devicetree/base/model ]; then
+		sanitize < /sys/firmware/devicetree/base/model
+	elif [ -r /sys/class/dmi/id/product_name ]; then
+		name=$(sanitize < /sys/class/dmi/id/product_name)
+		case "$name" in
+			""|to-be-filled-by-o-e-m|system-product-name|default-string|not-applicable|none) ;;
+			*) echo "$name" ;;
+		esac
+	fi
+}
+
+case "$1" in
+	start)
+		name=""
+		if [ -s "$OVERRIDE" ]; then
+			read -r name _ < "$OVERRIDE"
+		fi
+		[ -n "$name" ] || name=$(model)
+		if [ -z "$name" ]; then
+			hostname=""
+			[ -r /etc/conf.d/hostname ] && . /etc/conf.d/hostname
+			name=${hostname:-$(hostname)}
+		fi
+		printf '%s\n' "$name" > /run/hostname
+		printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' "$name" > /run/hosts
+		chmod 0644 /run/hostname /run/hosts
+		hostname "$name"
+		;;
+	stop)
+		;;
+	*)
+		echo "Usage: $0 {start|stop}"
+		exit 1
+		;;
+esac
