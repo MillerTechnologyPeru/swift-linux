@@ -22,6 +22,7 @@ duplicates the default.
 | `emulationstation.config` | GL(ES)-capable gaming devices, the default | working |
 | `minimal.config` | bring-up: verifying a board boots, and short build cycles | working |
 | `gmenu2x.config` | armv5 / devices with no OpenGL ES (framebuffer) | definition only |
+| `banana.config` | dual-screen handhelds (Anbernic RG DS): BananaOS's banana-ui on both panels through KMS, games through RetroArch's KMS driver | packaged, cross-compiles for arm64; not yet booted |
 | `jwm.config` | lightweight X11 desktop on Cage and rootful Xwayland, with xterm | tty1 autologin |
 | `wlmaker.config` | Window Maker-style Wayland desktop: wlmaker's dock, clip and root menu, with foot | packaged, cross-compiles for 32-bit PowerPC; not yet booted |
 | `xfce.config` | desktop use: XFCE on X.org, Chicago95 theme by default | packaged + kconfig-validated, not yet booted |
