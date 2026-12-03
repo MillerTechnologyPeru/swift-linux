@@ -2,7 +2,10 @@
 # but NetworkManager and BlueZ are root-only over D-Bus, and poweroff/suspend need
 # root outright - each helper re-execs itself through sudo -n, which only
 # works without a password prompt. Scoped to exactly these commands; the
-# general %wheel rule (see ./wheel) still asks for a password.
+# general %wheel rule (see ./10-wheel) still asks for a password. This file
+# sorts after it: sudo reads the directory in order and the last matching rule
+# wins, so read first, NOPASSWD lost to %wheel's ALL and every helper's
+# sudo -n failed - EmulationStation's Wi-Fi menu among them.
 # es-squashfs only mounts validated paths read-only with nosuid/nodev under
 # /run/es-squash; the app inside the image runs as the session user.
 # binfmtctl toggles only the two handlers this image registers, by name
