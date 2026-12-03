@@ -46,8 +46,9 @@ What only the device can confirm:
   kernel.
 - **Two screens under Sway.** Set up as upstream does, from this board's
   rootfs overlay, which the RG DS Plus shares:
-  - `etc/sway/config.d/50-dual-screen` puts the top panel (assumed DSI-1)
-    left of the bottom one (DSI-2) and EmulationStation on the top panel.
+  - `etc/sway/config.d/50-dual-screen` puts the top panel (DSI-2, as
+    BananaOS has it) left of the bottom one (DSI-1) and EmulationStation on
+    the top panel.
     The bottom panel is off while EmulationStation runs and comes on for a
     dual-screen program's second window (upstream's title patterns).
   - `etc/udev/rules.d/99-rg-ds-touchscreen.rules` maps each touchscreen to
@@ -58,8 +59,8 @@ What only the device can confirm:
     the bottom panel takes keyboard focus away from EmulationStation, and
     SDL then ignores the pad.
 
-  The connector names, and which panel is which, are only known on the
-  device: if DSI-1 is not the top panel, swap the names in
+  BananaOS, which runs on the device, names the top panel DSI-2; if this
+  kernel orders the connectors differently, swap the names in
   `50-dual-screen`.
 - **Controls.** The sticks go through an ADC mux (`io-channel-mux`). The
   buttons are split across several `gpio-keys` and `adc-keys` nodes, so the
