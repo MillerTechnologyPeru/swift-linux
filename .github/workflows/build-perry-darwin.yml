@@ -4,12 +4,8 @@ name: Build Perry Darwin
 # standard library and overlays as Mach-O libraries. Only a Mac can compile
 # them, so they are built here on GitHub's Macs, as Perry's own Tests
 # workflow does, and published for Buildroot to download (ports'
-# perry-swift-runtime). build-images.yml calls this before it builds an
-# x86_64 image; a Perry commit already on the release costs no Mac time.
-#
-# x86_64 only: Perry's arm64 layer is built over Apple's own simulator and
-# Xcode libraries, which cannot be redistributed. See
-# docs/perry-darwin-swift-runtime.md.
+# perry-swift-runtime). build-images.yml calls this before it builds arm64
+# and x86_64 images. Published assets are reused for the same Perry commit.
 
 on:
   workflow_call:
@@ -18,6 +14,11 @@ on:
         description: Perry commit. Default, PERRY_VERSION of the ports submodule's perry.mk.
         required: false
         default: ''
+        type: string
+      arches:
+        description: JSON array of image architectures to build.
+        required: false
+        default: '["arm64","x86_64"]'
         type: string
       force:
         description: Rebuild and replace the asset of a commit already published.
@@ -30,6 +31,11 @@ on:
         description: Perry commit. Default, PERRY_VERSION of the ports submodule's perry.mk.
         required: false
         default: ''
+        type: string
+      arches:
+        description: JSON array of image architectures to build.
+        required: false
+        default: '["arm64","x86_64"]'
         type: string
       force:
         description: Rebuild and replace the asset of a commit already published.
@@ -49,8 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
-      asset: ${{ steps.pick.outputs.asset }}
-      build: ${{ steps.pick.outputs.build }}
+      builds: ${{ steps.pick.outputs.builds }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -58,6 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REF: ${{ inputs.perry-ref }}
           FORCE: ${{ inputs.force }}
+          ARCHES: ${{ inputs.arches }}
         run: |
           set -eu
           sha=$REF
@@ -69,29 +75,48 @@ jobs:
           # what it downloads, so it must be a full hash.
           echo "$sha" | grep -qxE '[0-9a-f]{40}' || {
             echo "not a full commit hash: '$sha'" >&2; exit 1; }
-          asset="perry-swift-runtime-x86_64-$(echo "$sha" | cut -c1-12).tar.gz"
-          build=true
-          if [ "$FORCE" != true ]; then
+          requested=$(jq -r '
+            if type == "array" and all(.[]; . == "arm64" or . == "x86_64" or . == "ppc")
+            then unique[] else error("invalid architecture list") end
+          ' <<< "$ARCHES")
+          names=
+          if grep -qxE 'arm64|x86_64' <<< "$requested"; then
             names=$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" \
-              --json assets --jq '.assets[].name' 2>/dev/null || true)
-            if echo "$names" | grep -qxF "$asset" &&
-               echo "$names" | grep -qxF "$asset.sha256"; then
-              build=false
-              echo "$asset is already published"
-            fi
+              --json assets --jq '.assets[].name')
           fi
+          builds=$(
+            for arch in $requested; do
+              case "$arch" in
+                arm64) target=iphoneos-arm64 ;;
+                x86_64) target=macosx-x86_64 ;;
+                ppc) continue ;;
+              esac
+              asset="perry-swift-runtime-$arch-${sha:0:12}.tar.gz"
+              if [ "$FORCE" != true ] &&
+                 grep -qxF "$asset" <<< "$names" &&
+                 grep -qxF "$asset.sha256" <<< "$names"; then
+                echo "$asset is already published" >&2
+                continue
+              fi
+              jq -cn --arg arch "$arch" --arg target "$target" --arg asset "$asset" \
+                '{arch: $arch, target: $target, asset: $asset}'
+            done | jq -cs .
+          )
           {
             echo "sha=$sha"
-            echo "asset=$asset"
-            echo "build=$build"
+            echo "builds=$builds"
           } >> "$GITHUB_OUTPUT"
 
   # Swift's runtime and standard library from swift.org's sources. About an
   # hour cold; seconds from the cache.
   stdlib:
-    name: Swift standard library x86_64
+    name: Swift standard library ${{ matrix.arch }}
     needs: resolve
-    if: needs.resolve.outputs.build == 'true'
+    if: needs.resolve.outputs.builds != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.builds) }}
     runs-on: xcode-27
     timeout-minutes: 240
     env:
@@ -107,32 +132,40 @@ jobs:
         id: cache
         uses: actions/cache@v4
         with:
-          path: .build/swift-source/install/macosx-x86_64
-          key: perry-swift-stdlib-macosx-x86_64-${{ hashFiles('Scripts/build-swift-runtime.sh', 'Scripts/swift-runtime.patch', 'Scripts/darwin-toolchain.sh') }}-${{ env.DEVELOPER_DIR }}
+          path: .build/swift-source/install/${{ matrix.target }}
+          key: perry-swift-stdlib-${{ matrix.target }}-${{ hashFiles('Scripts/build-swift-runtime.sh', 'Scripts/swift-runtime.patch', 'Scripts/darwin-toolchain.sh') }}-${{ env.DEVELOPER_DIR }}
 
       - name: Build the libraries
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           command -v ninja >/dev/null || brew install ninja
-          Scripts/build-swift-runtime.sh macosx-x86_64
+          Scripts/build-swift-runtime.sh ${{ matrix.target }}
 
       - name: Check their provenance
-        run: Scripts/check-runtime-provenance.sh .build/swift-source/install/macosx-x86_64
+        run: Scripts/check-runtime-provenance.sh .build/swift-source/install/${{ matrix.target }}
+
+      - name: Check their instructions
+        if: matrix.arch == 'arm64'
+        run: Scripts/check-armv8.sh .build/swift-source/install/${{ matrix.target }}
 
       - name: Pack the libraries
-        run: tar -czf perry-swift-stdlib.tar.gz -C .build/swift-source/install/macosx-x86_64 .
+        run: tar -czf perry-swift-stdlib.tar.gz -C .build/swift-source/install/${{ matrix.target }} .
 
       - name: Upload the libraries
         uses: actions/upload-artifact@v4
         with:
-          name: perry-swift-stdlib-macosx-x86_64
+          name: perry-swift-stdlib-${{ matrix.target }}
           path: perry-swift-stdlib.tar.gz
           retention-days: 7
 
   # Perry's Swift overlays and frameworks (Darwin/), over the standard library.
   overlays:
-    name: Swift overlays x86_64
+    name: Swift overlays ${{ matrix.arch }}
     needs: [resolve, stdlib]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.builds) }}
     runs-on: xcode-27
     timeout-minutes: 120
     env:
@@ -160,43 +193,50 @@ jobs:
       - name: Download the standard library
         uses: actions/download-artifact@v4
         with:
-          name: perry-swift-stdlib-macosx-x86_64
+          name: perry-swift-stdlib-${{ matrix.target }}
 
       - name: Unpack the standard library
         run: |
-          mkdir -p .build/perry-swift-runtime-x86_64
-          tar -xzf perry-swift-stdlib.tar.gz -C .build/perry-swift-runtime-x86_64
+          mkdir -p .build/perry-swift-runtime-${{ matrix.arch }}
+          tar -xzf perry-swift-stdlib.tar.gz -C .build/perry-swift-runtime-${{ matrix.arch }}
 
       - name: Build the overlays
-        run: Scripts/build-swift-overlays.sh .build/perry-swift-runtime-x86_64 x86_64
+        run: Scripts/build-swift-overlays.sh .build/perry-swift-runtime-${{ matrix.arch }} ${{ matrix.arch }}
 
-      # Strict, where Perry's CI only reports: nothing but what was built here
-      # from source may be published.
       - name: Check the runtime's provenance
-        run: Scripts/check-runtime-provenance.sh .build/perry-swift-runtime-x86_64
+        run: Scripts/check-runtime-provenance.sh .build/perry-swift-runtime-${{ matrix.arch }}
+
+      - name: Check the runtime's instructions
+        if: matrix.arch == 'arm64'
+        run: Scripts/check-armv8.sh .build/perry-swift-runtime-${{ matrix.arch }}
 
       # One directory at the top, which Buildroot's extraction strips.
       - name: Pack the runtime
         env:
-          ASSET: ${{ needs.resolve.outputs.asset }}
+          ASSET: ${{ matrix.asset }}
         run: |
           set -eu
-          tar -czf "$ASSET" -C .build perry-swift-runtime-x86_64
+          tar -czf "$ASSET" -C .build perry-swift-runtime-${{ matrix.arch }}
           shasum -a 256 "$ASSET" > "$ASSET.sha256"
-          du -sh .build/perry-swift-runtime-x86_64 "$ASSET"
+          du -sh .build/perry-swift-runtime-${{ matrix.arch }} "$ASSET"
 
       - name: Upload the runtime
         uses: actions/upload-artifact@v4
         with:
-          name: perry-swift-runtime-x86_64
+          name: perry-swift-runtime-${{ matrix.arch }}
           path: |
-            ${{ needs.resolve.outputs.asset }}
-            ${{ needs.resolve.outputs.asset }}.sha256
+            ${{ matrix.asset }}
+            ${{ matrix.asset }}.sha256
           retention-days: 7
 
   publish:
-    name: Publish to perry-darwin-latest
+    name: Publish ${{ matrix.arch }} to perry-darwin-latest
     needs: [resolve, overlays]
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.builds) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -204,28 +244,24 @@ jobs:
       - name: Download the runtime
         uses: actions/download-artifact@v4
         with:
-          name: perry-swift-runtime-x86_64
+          name: perry-swift-runtime-${{ matrix.arch }}
 
       - name: Upload it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          ASSET: ${{ needs.resolve.outputs.asset }}
-          FORCE: ${{ inputs.force }}
+          ASSET: ${{ matrix.asset }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -eu
           sha256sum -c "$ASSET.sha256"
-          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" \
-              --title "Perry Darwin Swift runtime (rolling)" \
-              --notes "Darwin's Swift runtime, standard library and Perry's overlays, built from source by build-perry-darwin.yml, one asset for each Perry commit." \
-              --latest=false
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null
           # An asset's contents do not change under its name. --clobber is for
           # a forced rebuild, or a run that left only one of the pair.
           gh release upload "$RELEASE" "$ASSET" "$ASSET.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
-          # Keep the last five commits', for a rollback of PERRY_VERSION.
+          # Keep the last five assets per architecture for rollback.
           for old in $(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq '[.assets[] | select(.name | endswith(".tar.gz"))] | sort_by(.createdAt) | reverse | .[5:][].name'); do
+              --jq "[.assets[] | select(.name | startswith(\"perry-swift-runtime-$ARCH-\") and endswith(\".tar.gz\"))] | sort_by(.createdAt) | reverse | .[5:][].name"); do
             gh release delete-asset "$RELEASE" "$old" --repo "$GITHUB_REPOSITORY" -y
             gh release delete-asset "$RELEASE" "$old.sha256" --repo "$GITHUB_REPOSITORY" -y || true
           done
