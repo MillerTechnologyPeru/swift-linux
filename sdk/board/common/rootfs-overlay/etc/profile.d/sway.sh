@@ -33,6 +33,7 @@ if [ "$(tty)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY}" ] && \
    [ -z "${DISPLAY}" ] && [ -z "${SESSION_LAUNCHED:-}" ]; then
 	SESSION_LAUNCHED=1
 	export SESSION_LAUNCHED
+	/usr/bin/boot-mark "session: started"
 	if [ -x /usr/bin/gnome-session ]; then
 		exec /usr/bin/gnome-wayland-session
 	fi
