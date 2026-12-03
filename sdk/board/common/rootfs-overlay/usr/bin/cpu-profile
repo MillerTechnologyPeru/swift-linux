@@ -1,0 +1,63 @@
+#!/bin/sh
+# CPU and GPU clock profiles, after BananaOS's banana-perf (MIT): the menu
+# on schedutil, which raises the clocks only while something animates, and
+# each game on the profile its system needs.
+#
+#   cpu-profile ui | powersave | balanced | steady | performance
+#
+#   ui           the frontend: schedutil up to the top clock, GPU powersave
+#   powersave    schedutil capped at 1.416 GHz (8- and 16-bit systems)
+#   balanced     schedutil, all clocks
+#   steady       balanced with a 1.104 GHz floor, for an emulator that sleeps
+#                on every page flip and would otherwise start each frame slow
+#   performance  the top clock throughout, the GPU too
+#
+# Every cpufreq policy gets the same profile (one cluster on the RK3566),
+# capped to the frequencies it has. S98cpu-profile gives the video group
+# write access to these files at boot, so the launchers run this as the
+# user. Only shell builtins below: it runs at every game's start and end.
+gpu=""
+for g in /sys/class/devfreq/*.gpu; do [ -e "$g" ] && { gpu=$g; break; }; done
+
+# set <policy> <governor> <cap kHz or "top"> [floor kHz]
+set_policy() {
+	p=$1
+	read -r lo < "$p/cpuinfo_min_freq" || return
+	read -r hi < "$p/cpuinfo_max_freq" || return
+	read -r freqs < "$p/scaling_available_frequencies" 2>/dev/null
+	max=$hi
+	if [ "$3" != top ]; then
+		max=$lo
+		for f in $freqs; do [ "$f" -le "$3" ] && [ "$f" -gt "$max" ] && max=$f; done
+	fi
+	min=$lo
+	if [ -n "${4:-}" ]; then
+		for f in $freqs; do [ "$f" -le "$4" ] && [ "$f" -gt "$min" ] && min=$f; done
+	fi
+	# The floor below the old cap first, so neither write is refused.
+	echo "$lo" > "$p/scaling_min_freq" 2>/dev/null
+	echo "$max" > "$p/scaling_max_freq" 2>/dev/null
+	echo "$min" > "$p/scaling_min_freq" 2>/dev/null
+	echo "$2" > "$p/scaling_governor" 2>/dev/null
+}
+
+cpu() {
+	for p in /sys/devices/system/cpu/cpufreq/policy*; do
+		[ -d "$p" ] && set_policy "$p" "$@"
+	done
+}
+
+gpu() {
+	[ -n "$gpu" ] && echo "$1" > "$gpu/governor" 2>/dev/null
+	return 0
+}
+
+case "$1" in
+	ui)          cpu schedutil top; gpu powersave ;;
+	powersave)   cpu schedutil 1416000; gpu simple_ondemand ;;
+	balanced)    cpu schedutil top; gpu simple_ondemand ;;
+	steady)      cpu schedutil top 1104000; gpu simple_ondemand ;;
+	performance) cpu performance top; gpu performance ;;
+	*) echo "usage: cpu-profile ui|powersave|balanced|steady|performance" >&2; exit 1 ;;
+esac
+exit 0
