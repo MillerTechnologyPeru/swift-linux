@@ -11,6 +11,13 @@
 # --no-splash, as upstream starts it: the fork's own splash is its default
 # image, Batocera's logo, which upstream never shows either.
 rm -f /tmp/console.please
+# Per-board setup before the first start (a board's rootfs overlay ships the
+# scripts): settings its hardware needs, written into the user's
+# configuration so the user can still change them afterwards.
+for hook in /etc/emulationstation/session.d/*.sh; do
+	# shellcheck source=/dev/null
+	[ -f "$hook" ] && . "$hook"
+done
 while :; do
 	emulationstation --no-splash "$@"
 	if [ -e /tmp/console.please ]; then
