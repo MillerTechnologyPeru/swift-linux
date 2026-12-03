@@ -1,22 +1,17 @@
-# Anbernic RG DS and RG DS Plus: two 640x480 panels, top and bottom, as
-# upstream sets them up under Sway.
+# Anbernic RG DS and RG DS Plus: two panels, top and bottom, as upstream
+# sets them up under Sway.
 #
 # The panels side by side, top on the left. The top panel is DSI-2 and the
 # bottom one DSI-1, as BananaOS has them (its banana-ui and bananad). The
-# touchscreens'
-# calibration (/etc/udev/rules.d/99-rg-ds-touchscreen.rules) maps each to
-# its half of that layout.
+# touchscreens' calibration (/etc/udev/rules.d/99-rg-ds-touchscreen.rules)
+# maps each to its half of that layout. These positions are the RG DS's
+# 640-wide panels; EmulationStation's session hook (etc/emulationstation/
+# session.d/40-screens.sh) places them by their real width, and sets
+# EmulationStation's own window up: across both panels with the dii-ess-aye
+# theme, on the top one otherwise.
 output DSI-2 pos 0 0
 output DSI-1 pos 640 0
-
-# EmulationStation draws on the top panel, and the bottom one is off while
-# it runs: it would be empty, and a tap there would take the focus away.
-# EmulationStation opens a new window when a game ends, and reloading then
-# turns the bottom panel off again.
-output DSI-1 power off
 workspace 1 output DSI-2
-for_window [app_id="emulationstation"] move window to output DSI-2, focus output DSI-2
-for_window [app_id="emulationstation"] reload
 
 # A dual-screen program's second window goes to the bottom panel, which
 # comes on for it: the titles upstream matches.
