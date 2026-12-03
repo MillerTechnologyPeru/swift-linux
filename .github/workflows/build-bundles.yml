@@ -1,0 +1,188 @@
+name: Build App Bundles
+
+# Builds a port into a self-executing AppRuntime app bundle,
+# <id>.app.squashfs (PureSwift/AppRuntime Documentation/BundleFormat.md):
+# one squashfs file holding the app for every architecture asked for, which
+# runs from a shell like an AppImage and opens from the frontend's Apps
+# group when copied to /data/apps.
+#
+# The port is compiled against the distribution's own toolchain: each
+# architecture builds the port's Buildroot package in a tree of its own,
+# seeded from the toolchain-latest release like the image trees, so only the
+# package and the dependencies an image does not already ship compile.
+# ports/util/make-app-bundle.sh does the work, from the recipe beside the
+# package (package/<category>/<name>/<name>.bundle.sh); a last job merges
+# the architectures and packs the image.
+#
+# The trees persist on the runner at /mnt/br/profiles/bundle/<arch>, mounted
+# at /mnt/br/output/<arch>, the prefix the packaged toolchain was built at.
+on:
+  workflow_dispatch:
+    inputs:
+      recipe:
+        description: >
+          Port to bundle: a package with a <name>.bundle.sh recipe in
+          buildroot-ports (ccleste, sdlpop, hcl, nanosaur2, ...).
+        required: true
+        default: ccleste
+        type: string
+      arches:
+        description: >
+          Architectures, space-separated: arm64, x86_64, ppc (those with an
+          image configuration to build against).
+        required: false
+        default: arm64 x86_64 ppc
+        type: string
+
+jobs:
+  resolve:
+    name: Resolve architectures
+    runs-on: [self-hosted, Linux, X64]
+    outputs:
+      arches: ${{ steps.pick.outputs.arches }}
+    steps:
+      - id: pick
+        env:
+          ARCHES: ${{ inputs.arches }}
+        run: |
+          set -eu
+          json=""
+          for a in $ARCHES; do
+            case "$a" in
+              arm64|x86_64|ppc) ;;
+              *) echo "no image configuration for '$a' (arm64, x86_64, ppc)" >&2; exit 1 ;;
+            esac
+            json="$json${json:+,}\"$a\""
+          done
+          [ -n "$json" ] || { echo "no architectures given" >&2; exit 1; }
+          echo "arches=[$json]" >> "$GITHUB_OUTPUT"
+
+  bundle:
+    name: Bundle (${{ inputs.recipe }}, ${{ matrix.arch }})
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(needs.resolve.outputs.arches) }}
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 720
+    container:
+      image: docker.io/colemancda/buildroot-swift:latest
+      options: >-
+        --volume /mnt:/mnt
+        --volume /mnt/br/profiles/bundle/${{ matrix.arch }}:/mnt/br/output/${{ matrix.arch }}
+        --security-opt label=disable
+    env:
+      BR2_DL_DIR: /mnt/br/dl
+      FORCE_UNSAFE_CONFIGURE: '1'
+    steps:
+      - name: Checkout swift-linux
+        uses: actions/checkout@v4
+
+      - name: Seed from the toolchain release
+        uses: ./.github/actions/br-seed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          arch: ${{ matrix.arch }}
+          dest-dir: /mnt/br/output/${{ matrix.arch }}
+
+      # make-app-bundle.sh configures the tree itself (the image's
+      # frontend-independent baseline plus the package).
+      - name: Prepare the tree
+        uses: ./.github/actions/br-setup
+        with:
+          output-dir: /mnt/br/output/${{ matrix.arch }}
+          arch: ${{ matrix.arch }}
+          configure: 'false'
+          ccache-dir: /mnt/br/ccache/${{ matrix.arch }}
+          min-free-gb: '40'
+
+      # Swift ports read host-swift's build directory, which the seed does
+      # not carry; see the action.
+      - name: Fetch the shared host-swift
+        uses: ./.github/actions/host-swift
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          build-dir: /mnt/br/output/${{ matrix.arch }}/build
+
+      - name: Build the bundle
+        env:
+          RECIPE: ${{ inputs.recipe }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          apt-get install -y --no-install-recommends jq squashfs-tools
+          out="$RUNNER_TEMP/apps"
+          "$GITHUB_WORKSPACE/ports/util/make-app-bundle.sh" "$RECIPE" \
+            --mode buildroot --arch "$ARCH" \
+            --br-tree "/mnt/br/output/$ARCH" \
+            --swift-linux "$GITHUB_WORKSPACE" \
+            --out "$out"
+          # Tarred: an artifact upload drops symlinks and permissions, and a
+          # bundle has both.
+          tar -C "$out" -czf "$RUNNER_TEMP/bundle-$ARCH.tar.gz" \
+            --exclude=.build "$(cd "$out" && ls -d *.app)"
+
+      - name: Upload the architecture's bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ inputs.recipe }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bundle-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+
+      - name: Return the workspace to the runner user
+        if: always()
+        run: chown -R "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE" || true
+
+  pack:
+    name: Pack (${{ inputs.recipe }})
+    needs: bundle
+    runs-on: [self-hosted, Linux, X64]
+    container:
+      image: docker.io/colemancda/buildroot-swift:latest
+    steps:
+      - name: Checkout swift-linux
+        uses: actions/checkout@v4
+
+      - name: Check out the ports
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" submodule update --init --depth 1 ports
+
+      - name: Download the architectures' bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-${{ inputs.recipe }}-*
+          path: ${{ runner.temp }}/parts
+          merge-multiple: true
+
+      - name: Merge and pack
+        run: |
+          set -eu
+          apt-get update
+          apt-get install -y --no-install-recommends jq squashfs-tools
+          parts="$RUNNER_TEMP/parts"
+          dirs=""
+          for t in "$parts"/bundle-*.tar.gz; do
+            a=$(basename "$t" .tar.gz); a=${a#bundle-}
+            mkdir -p "$parts/$a"
+            tar -C "$parts/$a" -xzf "$t"
+            dirs="$dirs $(ls -d "$parts/$a"/*.app)"
+          done
+          # shellcheck disable=SC2086
+          "$GITHUB_WORKSPACE/ports/util/make-app-bundle.sh" --merge $dirs \
+            --out "$RUNNER_TEMP/apps" --pack
+          ls -la "$RUNNER_TEMP/apps"
+
+      - name: Upload the app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.recipe }}.app.squashfs
+          path: ${{ runner.temp }}/apps/*.app.squashfs
+          if-no-files-found: error
+
+      - name: Return the workspace to the runner user
+        if: always()
+        run: chown -R "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE" || true
