@@ -113,3 +113,8 @@ CONFIG_NFC_MICROREAD_MEI=m
 # testable under QEMU, where no reader exists to attach.
 CONFIG_NFC_SIM=m
 CONFIG_NFC_VIRTUAL_NCI=m
+
+# Not NFC: binfmt_misc, which S07binfmt registers Perry, Wine, BlueBox and
+# the boxes with. Here because this is the fragment every board's kernel
+# takes.
+CONFIG_BINFMT_MISC=y
