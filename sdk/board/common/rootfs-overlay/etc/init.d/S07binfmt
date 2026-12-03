@@ -1,21 +1,59 @@
 #!/bin/sh
-# Register binfmt_misc handlers so x86 / x86_64 Linux binaries run
-# transparently through box86 / box64 on ARM.
+# Register binfmt_misc handlers, so foreign programs run when executed like
+# native ones:
 #
-# This is a no-op when the emulators are not installed (for example on a
-# native x86_64 image, where the binaries run directly), so the script is
-# safe to ship in every image. The magic/mask below are the standard ELF
-# signatures for i386 and x86_64, the same ones qemu-binfmt and systemd use.
+#   perry         Mach-O (Darwin) programs of this machine's architecture,
+#                 thin and universal, through Perry. On every image.
+#   wine          Windows (PE, and DOS MZ) programs, through Wine.
+#   bluebox       PowerPC PEF programs (classic Mac OS), and MacBinary III
+#                 files holding one, through BlueBox.
+#   box64, box86  x86_64 and i386 Linux programs on ARM, through box64 and
+#                 box86.
+#
+# Each is registered only when its program is installed, so the script is
+# the same in every image. binfmtctl turns them on and off.
 
 BINFMT=/proc/sys/fs/binfmt_misc
 
-# register <name> <magic> <mask> <interpreter>
-# The magic/mask are passed with %s so their literal \x escapes reach the
-# kernel's binfmt_misc parser, which expands them itself.
+# register <name> <offset> <magic> <mask> <interpreter> <flags>
+# The magic and mask are passed with %s so their literal \x escapes reach
+# the kernel's binfmt_misc parser, which expands them itself.
 register() {
-	[ -x "$4" ] || return 0
+	[ -x "$5" ] || return 0
 	[ -e "${BINFMT}/$1" ] && return 0
-	printf ':%s:M::%s:%s:%s:PF\n' "$1" "$2" "$3" "$4" > "${BINFMT}/register" 2>/dev/null
+	printf ':%s:M:%s:%s:%s:%s:%s\n' "$1" "$2" "$3" "$4" "$5" "$6" \
+		> "${BINFMT}/register" 2>/dev/null
+}
+
+# Mach-O's thin magic and CPU type, as the file stores them, for each
+# architecture Perry runs programs of (its loader is perry32 on the 32-bit
+# ARM and x86 images).
+perry() {
+	case "$(uname -m)" in
+		aarch64)
+			loader=/usr/bin/perry
+			magic='\xcf\xfa\xed\xfe\x0c\x00\x00\x01' ;;
+		x86_64)
+			loader=/usr/bin/perry
+			magic='\xcf\xfa\xed\xfe\x07\x00\x00\x01' ;;
+		ppc)
+			loader=/usr/bin/perry
+			magic='\xfe\xed\xfa\xce\x00\x00\x00\x12' ;;
+		armv7l|armv7|armv6l)
+			loader=/usr/bin/perry32
+			magic='\xce\xfa\xed\xfe\x0c\x00\x00\x00' ;;
+		i386|i486|i586|i686)
+			loader=/usr/bin/perry32
+			magic='\xce\xfa\xed\xfe\x07\x00\x00\x00' ;;
+		*) return 0 ;;
+	esac
+	register perry 0 "$magic" '\xff\xff\xff\xff\xff\xff\xff\xff' "$loader" ''
+	# Universal binaries: 0xcafebabe and a count of architectures, which
+	# Java class files share the magic with; their version there (45 and
+	# up) is what the mask's last byte, allowing counts below 16, tells
+	# apart. Perry picks the slice.
+	register perry-fat 0 '\xca\xfe\xba\xbe\x00\x00\x00\x00' \
+		'\xff\xff\xff\xff\xff\xff\xff\xf0' "$loader" ''
 }
 
 start() {
@@ -23,22 +61,44 @@ start() {
 	[ -e "${BINFMT}/register" ] || mount -t binfmt_misc none "${BINFMT}" 2>/dev/null
 	[ -e "${BINFMT}/register" ] || return 0
 
-	# x86_64 ELF -> box64
-	register box64 \
+	perry
+
+	# Windows: the self-contained Wine wine-launch uses when the image has
+	# it (an x86_64 build, which box64 runs on arm64), else the one on PATH.
+	if [ -x /usr/wine/prebuilt/bin/wine ]; then
+		wine=/usr/wine/prebuilt/bin/wine
+	else
+		wine=/usr/bin/wine
+	fi
+	register wine 0 'MZ' '\xff\xff' "$wine" ''
+
+	# PEF: 'Joy!' 'peff' 'pwpc'. MacBinary III: 'mBIN' at byte 102. The
+	# handler is BlueBox's wrapper, present on every image, so BlueBox
+	# itself decides.
+	[ -x /usr/bin/bluebox ] && register bluebox 0 'Joy!peffpwpc' \
+		'\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff' \
+		/usr/libexec/binfmt/bluebox ''
+	[ -x /usr/bin/bluebox ] && register bluebox-macbinary 102 'mBIN' '\xff\xff\xff\xff' \
+		/usr/libexec/binfmt/bluebox ''
+
+	# x86_64 ELF -> box64, i386 ELF -> box86: the standard ELF signatures,
+	# the same ones qemu-binfmt and systemd use. P keeps argv[0], which the
+	# boxes expect; F opens them now, so they work in other mount
+	# namespaces too.
+	register box64 0 \
 		'\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00' \
 		'\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff' \
-		/usr/bin/box64
-
-	# i386 ELF -> box86
-	register box86 \
+		/usr/bin/box64 PF
+	register box86 0 \
 		'\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x03\x00' \
 		'\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff' \
-		/usr/bin/box86
+		/usr/bin/box86 PF
 }
 
 stop() {
-	[ -w "${BINFMT}/box64" ] && echo -1 > "${BINFMT}/box64" 2>/dev/null
-	[ -w "${BINFMT}/box86" ] && echo -1 > "${BINFMT}/box86" 2>/dev/null
+	for h in perry perry-fat wine bluebox bluebox-macbinary box64 box86; do
+		[ -w "${BINFMT}/$h" ] && echo -1 > "${BINFMT}/$h" 2>/dev/null
+	done
 	return 0
 }
 
