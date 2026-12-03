@@ -1,0 +1,12 @@
+#!/bin/sh
+# The default runlevel's first milestone for the boot log (S99boot-log): by
+# now OpenRC's sysinit and boot runlevels have run.
+case "$1" in
+	start)
+		/usr/bin/boot-mark "init: default runlevel started"
+		# The session's and EmulationStation's marks are the user's.
+		chmod 0666 /run/boot-times 2>/dev/null
+		;;
+	stop|restart) ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
