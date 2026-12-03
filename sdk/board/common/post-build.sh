@@ -121,6 +121,20 @@ rm -f "${TARGET_DIR}/etc/init.d/S30cgroupfs2"
 # the seed can actually persist - drop the boot-runlevel copy.
 rm -f "${TARGET_DIR}/etc/runlevels/boot/seedrng"
 
+# PipeWire's ALSA configuration - the default PCM and mixer routed through it -
+# installs in /usr/share/alsa/alsa.conf.d, which this alsa-lib's alsa.conf
+# never reads: it looks in /etc/alsa/conf.d. Without it the default device
+# bypassed PipeWire and had no mixer, so EmulationStation's volume, an ALSA
+# mixer, changed nothing. Link the files where alsa.conf looks, as
+# distributions do.
+if ls "${TARGET_DIR}"/usr/share/alsa/alsa.conf.d/*-pipewire*.conf >/dev/null 2>&1; then
+	mkdir -p "${TARGET_DIR}/etc/alsa/conf.d"
+	for conf in "${TARGET_DIR}"/usr/share/alsa/alsa.conf.d/*-pipewire*.conf; do
+		ln -sfn "/usr/share/alsa/alsa.conf.d/${conf##*/}" \
+			"${TARGET_DIR}/etc/alsa/conf.d/${conf##*/}"
+	done
+fi
+
 # ntp's S48sntp sets the clock once at boot, before NetworkManager has a
 # connection, so it always failed ("pool.ntp.org lookup error"). The same
 # one-shot step runs from NetworkManager's dispatcher when a connection comes
