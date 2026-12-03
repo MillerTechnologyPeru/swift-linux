@@ -44,16 +44,23 @@ What only the device can confirm:
 
 - **Both panels.** The init sequences are upstream's, untested with this
   kernel.
-- **Two screens under Sway.** Sway lays the outputs out side by side.
-  EmulationStation draws on one of them, and nothing maps either touchscreen
-  to its own panel yet. Upstream does that with a libinput calibration matrix
-  per I2C bus (`fe5c0000` and `fe5e0000`). Under Sway, an `input ...
-  map_to_output` line per touchscreen is the equivalent, once the output
-  names are known.
-- **Touch focus in EmulationStation.** Upstream turns on EmulationStation's
-  `BackgroundJoystickInput` on this device. A tap on the empty second screen
-  takes keyboard focus away from EmulationStation, and SDL then ignores the
-  pad.
+- **Two screens under Sway.** Set up as upstream does, from this board's
+  rootfs overlay, which the RG DS Plus shares:
+  - `etc/sway/config.d/50-dual-screen` puts the top panel (assumed DSI-1)
+    left of the bottom one (DSI-2) and EmulationStation on the top panel.
+    The bottom panel is off while EmulationStation runs and comes on for a
+    dual-screen program's second window (upstream's title patterns).
+  - `etc/udev/rules.d/99-rg-ds-touchscreen.rules` maps each touchscreen to
+    its panel with upstream's calibration matrices, by I2C bus (`fe5c0000`
+    top, `fe5e0000` bottom).
+  - `etc/emulationstation/session.d/50-background-joystick.sh` turns on
+    EmulationStation's `BackgroundJoystickInput`, as upstream does: a tap on
+    the bottom panel takes keyboard focus away from EmulationStation, and
+    SDL then ignores the pad.
+
+  The connector names, and which panel is which, are only known on the
+  device: if DSI-1 is not the top panel, swap the names in
+  `50-dual-screen`.
 - **Controls.** The sticks go through an ADC mux (`io-channel-mux`). The
   buttons are split across several `gpio-keys` and `adc-keys` nodes, so the
   kernel registers more than one input device, as on the X55.
@@ -63,9 +70,10 @@ Not carried over from upstream:
 - **The IMU** (ICM-42607P): the device tree declares it, but the
   `inv_icm42607` driver only exists in upstream's 7.3 kernel, so on 7.2.11 it
   binds nothing.
-- **Upstream's per-device scripts**: the battery LED daemon, the RetroArch
-  hotkey mapping and the audio path settings. They are built on upstream's
-  own settings framework.
+- **Upstream's per-device scripts**: the battery LED daemon and the audio
+  path settings. They are built on upstream's own settings framework. The
+  RetroArch hotkeys come from the image's own `retro-launch`, and
+  InputPlumber has the RG DS's device file.
 
-The RG DS Plus has its own device tree in the same directory
-(`rk3568-anbernic-rg-ds-plus`) but no board here yet.
+The RG DS Plus is its own board, `anbernic-rg-ds-plus`, on this board's
+rootfs overlay.
