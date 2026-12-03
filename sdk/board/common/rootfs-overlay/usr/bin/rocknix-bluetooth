@@ -13,7 +13,7 @@
 #   rocknix-bluetooth trust input                 - no-op (agent feature)
 #
 # BlueZ is root-only over D-Bus for the session user, so re-exec through
-# the NOPASSWD rule in /etc/sudoers.d/es-platform.
+# the NOPASSWD rule in /etc/sudoers.d/90-es-platform.
 [ "$(id -u)" = "0" ] || exec sudo -n "$0" "$@"
 
 LIVE_FLAG=/tmp/es-bt-live.on
