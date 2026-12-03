@@ -18,6 +18,7 @@ for hook in /etc/emulationstation/session.d/*.sh; do
 	# shellcheck source=/dev/null
 	[ -f "$hook" ] && . "$hook"
 done
+/usr/bin/boot-mark "emulationstation: started"
 while :; do
 	emulationstation --no-splash "$@"
 	if [ -e /tmp/console.please ]; then
