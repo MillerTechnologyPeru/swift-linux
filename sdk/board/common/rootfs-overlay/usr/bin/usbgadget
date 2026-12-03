@@ -25,7 +25,7 @@
 #
 # The chosen mode is saved on the data partition and restored at boot. The
 # frontend runs as the session user, so re-exec through the NOPASSWD rule
-# in /etc/sudoers.d/es-platform.
+# in /etc/sudoers.d/90-es-platform.
 [ "$(id -u)" = "0" ] || exec sudo -n "$0" "$@"
 
 STATE=/data/lib/usbgadget.conf
