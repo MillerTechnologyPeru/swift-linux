@@ -1,0 +1,49 @@
+#!/bin/sh
+# Install Homebrew (https://brew.sh) for the default user.
+#
+#   brew-setup
+#
+# Homebrew runs from /home/linuxbrew/.linuxbrew, its default prefix on Linux
+# and the one its prebuilt packages (bottles) are built for. /home is the
+# data partition, so it survives reboots and A/B updates, and S15data creates
+# the directory owned by the default user, so the installer needs no sudo.
+# Homebrew updates itself from then on (brew update); it is not part of the
+# image. /etc/profile.d/brew.sh puts it on the PATH of every new login.
+#
+# arm64 and x86_64 only: Homebrew builds no packages for 32-bit targets.
+# There is no compiler on the image, which Homebrew warns about: packages
+# install from bottles; building from source needs `brew install gcc` first.
+
+set -eu
+
+PREFIX=/home/linuxbrew/.linuxbrew
+INSTALLER=https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+
+die() { printf 'brew-setup: %s\n' "$*" >&2; exit 1; }
+
+case "$(uname -m)" in
+aarch64 | x86_64) ;;
+*) die "Homebrew has no packages for $(uname -m); it needs arm64 or x86_64" ;;
+esac
+[ "$(id -u)" != 0 ] || die "run this as your user, not root: Homebrew refuses root"
+
+if [ -x "${PREFIX}/bin/brew" ]; then
+	echo "Homebrew is already installed; updating it."
+	"${PREFIX}/bin/brew" update
+	exit 0
+fi
+
+for tool in bash curl git; do
+	command -v "${tool}" >/dev/null 2>&1 || die "${tool} is missing from this image"
+done
+[ -d "${PREFIX}" ] && [ -w "${PREFIX}" ] ||
+	die "${PREFIX} is not there or not writable (it is made at boot by S15data)"
+
+echo "Installing Homebrew into ${PREFIX} ..."
+NONINTERACTIVE=1 bash -c "$(curl -fsSL "${INSTALLER}")"
+
+eval "$("${PREFIX}/bin/brew" shellenv)"
+echo
+echo "Homebrew is installed. New terminals have it on the PATH; in this one:"
+echo "  eval \"\$(${PREFIX}/bin/brew shellenv)\""
+echo "Then, for example: brew install htop"
