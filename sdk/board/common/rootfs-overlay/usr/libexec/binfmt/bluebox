@@ -1,0 +1,5 @@
+#!/bin/sh
+# binfmt_misc's handler for PEF and MacBinary files (S07binfmt): BlueBox
+# runs the one file, in a window. It takes no arguments for the program.
+[ -x /usr/bin/bluebox ] || { echo "bluebox is not installed" >&2; exit 1; }
+exec /usr/bin/bluebox --window "$1"
