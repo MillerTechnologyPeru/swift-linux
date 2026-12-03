@@ -7,7 +7,7 @@
 #
 # Writing to /proc/sys/fs/binfmt_misc needs root, and the frontend runs as
 # the session user, so this re-execs through the NOPASSWD rule in
-# /etc/sudoers.d/es-platform. Toggling only ever touches the two handlers
+# /etc/sudoers.d/90-es-platform. Toggling only ever touches the two handlers
 # this image registers (see S07binfmt) - the name is matched against that
 # fixed list rather than passed through, since the sudoers rule makes
 # anything this script accepts reachable by the session user.
