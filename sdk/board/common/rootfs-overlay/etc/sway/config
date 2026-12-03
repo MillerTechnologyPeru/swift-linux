@@ -73,3 +73,7 @@ floating_modifier $mod normal
 
 # No swayidle is started (and Buildroot does not package it): sway does not
 # blank the display on its own, which is what this appliance wants.
+
+# Per-board additions (a board's rootfs overlay ships them): output layout,
+# touchscreen mapping and the like for hardware this file cannot know.
+include /etc/sway/config.d/*
