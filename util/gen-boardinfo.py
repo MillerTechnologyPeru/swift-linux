@@ -61,6 +61,12 @@ def arch_of(board: Path, family: str) -> str:
     # (the Chromebook families include chromebook-common, which is where
     # BR2_aarch64 lives).
     chain = [board / "board.config", BOARDS / family / "common.config"]
+    # A board that is another board with changes (apple-ibook-g4-r200)
+    # includes that board's board.config.
+    m = re.search(r"include sdk/board/([a-z0-9._-]+)/board\.config",
+                  read(board / "board.config"))
+    if m:
+        chain.append(BOARDS / m.group(1) / "board.config")
     m = re.search(r"include sdk/board/([a-z0-9._-]+)/common\.config",
                   read(BOARDS / family / "common.config"))
     if m:
