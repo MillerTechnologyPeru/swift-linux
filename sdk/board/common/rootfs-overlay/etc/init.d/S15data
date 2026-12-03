@@ -322,7 +322,8 @@ start() {
 		roms/windows roms/bios roms/screenshots \
 		roms/flatpak roms/lutris roms/heroic \
 		saves saves/flatpak saves/lutris saves/lutris/share \
-		saves/lutris/config saves/heroic saves/steam saves/windows apps; do
+		saves/lutris/config saves/heroic saves/steam saves/windows apps \
+		banana; do
 		[ -d "${DATA}/${d}" ] && continue
 		mkdir -p "${DATA}/${d}"
 		chown user:user "${DATA}/${d}"
