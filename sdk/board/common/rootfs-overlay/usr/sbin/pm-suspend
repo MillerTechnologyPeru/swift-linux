@@ -2,5 +2,22 @@
 # Suspend-to-RAM. EmulationStation shows its SUSPEND menu entry only when
 # both /usr/sbin/pm-suspend and /usr/bin/pm-is-supported exist (the
 # pm-utils interface); this pair provides it without pulling in pm-utils.
+#
+# The hooks in /etc/sleep.d run with "pre" before the suspend and, in
+# reverse order, with "post" after the wake (a board's driver that does not
+# survive a suspend, say). Pending writes go to the card first: a battery
+# that runs out asleep must not take them with it.
 [ "$(id -u)" = "0" ] || exec sudo -n "$0" "$@"
-echo mem > /sys/power/state
+
+hooks() {
+	for h in /etc/sleep.d/*; do
+		[ -f "$h" ] && [ -x "$h" ] && echo "$h"
+	done
+}
+
+for h in $(hooks); do "$h" pre; done
+sync
+status=0
+echo mem > /sys/power/state || status=1
+for h in $(hooks | sort -r); do "$h" post; done
+exit $status
