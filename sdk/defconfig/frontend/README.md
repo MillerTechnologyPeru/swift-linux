@@ -26,6 +26,7 @@ duplicates the default.
 | `jwm.config` | lightweight X11 desktop on Cage and rootful Xwayland, with xterm | tty1 autologin |
 | `wlmaker.config` | Window Maker-style Wayland desktop: wlmaker's dock, clip and root menu, with foot | packaged, cross-compiles for 32-bit PowerPC; not yet booted |
 | `xfce.config` | desktop use: XFCE on X.org, Chicago95 theme by default | packaged + kconfig-validated, not yet booted |
+| `xfce-xorg.config` | XFCE on a real X.org server instead of cage and Xwayland, for GPUs with GLX but no GLES 2 (`apple-ibook-g4-r200`) | kconfig-validated, not yet built |
 | `gnome.config` | desktop x86_64/arm64 machines | working: builds, boots to a gdm greeter (no autologin), and logs in to a GL-accelerated GNOME session; `util/boot-verify.sh` checks the whole path |
 | `phosh.config` | Android-phone form factors (oneplus-*, xiaomi-*) | placeholder: Buildroot has no phosh/phoc packages |
 
