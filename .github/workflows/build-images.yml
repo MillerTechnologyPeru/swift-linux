@@ -203,6 +203,17 @@ jobs:
           fi
           echo "building $DEVICE ($arch, companion $companion)"
 
+  # Darwin's Swift runtime for the x86_64 image's Perry, built on GitHub's
+  # Macs before the image, which downloads it. Done in under a minute when the
+  # Perry commit is already published.
+  perry-darwin:
+    name: Perry Darwin runtime
+    needs: resolve
+    if: ${{ contains(needs.resolve.outputs.arches, 'x86_64') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-perry-darwin.yml
+
   image:
     name: Image (${{ inputs.device || matrix.arch }})
     strategy:
@@ -210,7 +221,7 @@ jobs:
       matrix:
         arch: ${{ fromJSON(needs.resolve.outputs.arches) }}
     runs-on: [self-hosted, Linux, X64]
-    needs: [resolve, lib32]
+    needs: [resolve, lib32, perry-darwin]
     # "needs" is kept for ordering - the companion must finish building before
     # an image reads it - but the image does not require the lib32 job to have
     # *succeeded*. What it consumes is the tree on the shared disk, not that
@@ -248,6 +259,15 @@ jobs:
     env:
       CCACHE_DIR: /mnt/br/ccache/${{ matrix.arch }}
     steps:
+      # Stop now rather than at the download, hours into the build. A step,
+      # since a job's "if" cannot see the matrix: arm64 and ppc images do not
+      # need the runtime.
+      - name: Require the Perry Darwin runtime
+        if: ${{ matrix.arch == 'x86_64' && needs.perry-darwin.result != 'success' }}
+        run: |
+          echo "the Perry Darwin runtime was not built - see the perry-darwin job" >&2
+          exit 1
+
       - name: Checkout swift-linux
         uses: actions/checkout@v4
 
