@@ -1,0 +1,231 @@
+name: Build Perry Darwin
+
+# Perry runs Mac programs written in Swift by loading Darwin's Swift runtime,
+# standard library and overlays as Mach-O libraries. Only a Mac can compile
+# them, so they are built here on GitHub's Macs, as Perry's own Tests
+# workflow does, and published for Buildroot to download (ports'
+# perry-swift-runtime). build-images.yml calls this before it builds an
+# x86_64 image; a Perry commit already on the release costs no Mac time.
+#
+# x86_64 only: Perry's arm64 layer is built over Apple's own simulator and
+# Xcode libraries, which cannot be redistributed. See
+# docs/perry-darwin-swift-runtime.md.
+
+on:
+  workflow_call:
+    inputs:
+      perry-ref:
+        description: Perry commit. Default, PERRY_VERSION of the ports submodule's perry.mk.
+        required: false
+        default: ''
+        type: string
+      force:
+        description: Rebuild and replace the asset of a commit already published.
+        required: false
+        default: false
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      perry-ref:
+        description: Perry commit. Default, PERRY_VERSION of the ports submodule's perry.mk.
+        required: false
+        default: ''
+        type: string
+      force:
+        description: Rebuild and replace the asset of a commit already published.
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  RELEASE: perry-darwin-latest
+
+jobs:
+  resolve:
+    name: Resolve the Perry commit
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+      asset: ${{ steps.pick.outputs.asset }}
+      build: ${{ steps.pick.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.perry-ref }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -eu
+          sha=$REF
+          if [ -z "$sha" ]; then
+            git submodule update --init --depth 1 ports
+            sha=$(sed -n 's/^PERRY_VERSION = //p' ports/package/tools/perry/perry.mk)
+          fi
+          # The asset is named by the commit, as perry-swift-runtime.mk names
+          # what it downloads, so it must be a full hash.
+          echo "$sha" | grep -qxE '[0-9a-f]{40}' || {
+            echo "not a full commit hash: '$sha'" >&2; exit 1; }
+          asset="perry-swift-runtime-x86_64-$(echo "$sha" | cut -c1-12).tar.gz"
+          build=true
+          if [ "$FORCE" != true ]; then
+            names=$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" \
+              --json assets --jq '.assets[].name' 2>/dev/null || true)
+            if echo "$names" | grep -qxF "$asset" &&
+               echo "$names" | grep -qxF "$asset.sha256"; then
+              build=false
+              echo "$asset is already published"
+            fi
+          fi
+          {
+            echo "sha=$sha"
+            echo "asset=$asset"
+            echo "build=$build"
+          } >> "$GITHUB_OUTPUT"
+
+  # Swift's runtime and standard library from swift.org's sources. About an
+  # hour cold; seconds from the cache.
+  stdlib:
+    name: Swift standard library x86_64
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 240
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Check out Perry
+        uses: actions/checkout@v4
+        with:
+          repository: MillerTechnologyPeru/Perry
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - name: Restore the libraries
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .build/swift-source/install/macosx-x86_64
+          key: perry-swift-stdlib-macosx-x86_64-${{ hashFiles('Scripts/build-swift-runtime.sh', 'Scripts/swift-runtime.patch', 'Scripts/darwin-toolchain.sh') }}-${{ env.DEVELOPER_DIR }}
+
+      - name: Build the libraries
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          command -v ninja >/dev/null || brew install ninja
+          Scripts/build-swift-runtime.sh macosx-x86_64
+
+      - name: Check their provenance
+        run: Scripts/check-runtime-provenance.sh .build/swift-source/install/macosx-x86_64
+
+      - name: Pack the libraries
+        run: tar -czf perry-swift-stdlib.tar.gz -C .build/swift-source/install/macosx-x86_64 .
+
+      - name: Upload the libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: perry-swift-stdlib-macosx-x86_64
+          path: perry-swift-stdlib.tar.gz
+          retention-days: 7
+
+  # Perry's Swift overlays and frameworks (Darwin/), over the standard library.
+  overlays:
+    name: Swift overlays x86_64
+    needs: [resolve, stdlib]
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Check out Perry
+        uses: actions/checkout@v4
+        with:
+          repository: MillerTechnologyPeru/Perry
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      # The sources the overlay scripts fetch by commit, and SwiftPM's.
+      - name: Restore the sources
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/perry-foundation/packages
+            .build/perry-swiftui/upstream
+            Darwin/SwiftUI/Compute/Submodules
+            Darwin/SwiftUI/OpenAttributeGraph/Checkouts
+            ~/Library/Caches/org.swift.swiftpm
+          key: perry-overlay-sources-${{ hashFiles('Scripts/build-foundation.sh', 'Scripts/build-swiftui.sh', 'Darwin/SwiftUI/*/Package.resolved') }}
+          restore-keys: perry-overlay-sources-
+
+      - name: Download the standard library
+        uses: actions/download-artifact@v4
+        with:
+          name: perry-swift-stdlib-macosx-x86_64
+
+      - name: Unpack the standard library
+        run: |
+          mkdir -p .build/perry-swift-runtime-x86_64
+          tar -xzf perry-swift-stdlib.tar.gz -C .build/perry-swift-runtime-x86_64
+
+      - name: Build the overlays
+        run: Scripts/build-swift-overlays.sh .build/perry-swift-runtime-x86_64 x86_64
+
+      # Strict, where Perry's CI only reports: nothing but what was built here
+      # from source may be published.
+      - name: Check the runtime's provenance
+        run: Scripts/check-runtime-provenance.sh .build/perry-swift-runtime-x86_64
+
+      # One directory at the top, which Buildroot's extraction strips.
+      - name: Pack the runtime
+        env:
+          ASSET: ${{ needs.resolve.outputs.asset }}
+        run: |
+          set -eu
+          tar -czf "$ASSET" -C .build perry-swift-runtime-x86_64
+          shasum -a 256 "$ASSET" > "$ASSET.sha256"
+          du -sh .build/perry-swift-runtime-x86_64 "$ASSET"
+
+      - name: Upload the runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: perry-swift-runtime-x86_64
+          path: |
+            ${{ needs.resolve.outputs.asset }}
+            ${{ needs.resolve.outputs.asset }}.sha256
+          retention-days: 7
+
+  publish:
+    name: Publish to perry-darwin-latest
+    needs: [resolve, overlays]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: perry-swift-runtime-x86_64
+
+      - name: Upload it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ needs.resolve.outputs.asset }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -eu
+          sha256sum -c "$ASSET.sha256"
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" \
+              --title "Perry Darwin Swift runtime (rolling)" \
+              --notes "Darwin's Swift runtime, standard library and Perry's overlays, built from source by build-perry-darwin.yml, one asset for each Perry commit." \
+              --latest=false
+          # An asset's contents do not change under its name. --clobber is for
+          # a forced rebuild, or a run that left only one of the pair.
+          gh release upload "$RELEASE" "$ASSET" "$ASSET.sha256" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          # Keep the last five commits', for a rollback of PERRY_VERSION.
+          for old in $(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '[.assets[] | select(.name | endswith(".tar.gz"))] | sort_by(.createdAt) | reverse | .[5:][].name'); do
+            gh release delete-asset "$RELEASE" "$old" --repo "$GITHUB_REPOSITORY" -y
+            gh release delete-asset "$RELEASE" "$old.sha256" --repo "$GITHUB_REPOSITORY" -y || true
+          done
