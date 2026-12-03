@@ -1,0 +1,4 @@
+# pm-suspend runs every executable here, in name order, with "pre" before
+# the system suspends and, in reverse order, with "post" after it wakes.
+# Boards add their own (a driver to unload around a suspend) from their
+# rootfs overlays.
