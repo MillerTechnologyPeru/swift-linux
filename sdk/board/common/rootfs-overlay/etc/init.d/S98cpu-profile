@@ -1,0 +1,21 @@
+#!/bin/sh
+# Hand the clock settings to the video group, so cpu-profile runs as the
+# user from the game launchers, and leave boot's "performance" governor
+# (the kernel's default, for a fast boot) for the frontend's profile.
+start() {
+	for f in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor \
+	         /sys/devices/system/cpu/cpufreq/policy*/scaling_min_freq \
+	         /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq \
+	         /sys/class/devfreq/*.gpu/governor; do
+		[ -e "$f" ] || continue
+		chgrp video "$f" && chmod g+w "$f"
+	done
+	/usr/bin/cpu-profile ui
+}
+
+case "$1" in
+	start) start ;;
+	stop) ;;
+	restart) start ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
