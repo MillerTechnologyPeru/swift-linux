@@ -333,7 +333,13 @@
 		panel_description =
 			"G size=81,61 delays=20,10,50,120,50 format=rgb888 lanes=4 flags=0xc03",
 
-			"M clock=42134 horizontal=640,260,220,260 vertical=480,10,2,16 default=1",
+			/*
+			 * 60.0013 Hz rather than 60.10: porches 233/21 instead of 260/10, as
+			 * BananaOS measured on the device. The clock stays: the VOP divides
+			 * the 126.4 MHz VPLL by a whole number, and the real dclk is
+			 * 42133334 Hz, so 42133334 / (1353 x 519) = 60.0013.
+			 */
+			"M clock=42134 horizontal=640,233,220,260 vertical=480,21,2,16 default=1",
 
 			"I seq=e000", "I seq=e193", "I seq=e265", "I seq=e3f8",
 			"I seq=8003",
@@ -422,7 +428,13 @@
 		panel_description =
 			"G size=81,61 delays=20,10,50,120,50 format=rgb888 lanes=4 flags=0xc03",
 
-			"M clock=42134 horizontal=640,260,220,260 vertical=480,10,2,16 default=1",
+			/*
+			 * 60.0013 Hz rather than 60.10: porches 233/21 instead of 260/10, as
+			 * BananaOS measured on the device. The clock stays: the VOP divides
+			 * the 126.4 MHz VPLL by a whole number, and the real dclk is
+			 * 42133334 Hz, so 42133334 / (1353 x 519) = 60.0013.
+			 */
+			"M clock=42134 horizontal=640,233,220,260 vertical=480,21,2,16 default=1",
 
 			"I seq=e000", "I seq=e193", "I seq=e265", "I seq=e3f8",
 			"I seq=8003",
