@@ -13,14 +13,17 @@
 rm -f /tmp/console.please
 # Per-board setup before the first start (a board's rootfs overlay ships the
 # scripts): settings its hardware needs, written into the user's
-# configuration so the user can still change them afterwards.
+# configuration so the user can still change them afterwards. A hook may set
+# ES_EXTRA_ARGS (the RG DS's dual-screen canvas size, say).
+ES_EXTRA_ARGS=""
 for hook in /etc/emulationstation/session.d/*.sh; do
 	# shellcheck source=/dev/null
 	[ -f "$hook" ] && . "$hook"
 done
 /usr/bin/boot-mark "emulationstation: started"
 while :; do
-	emulationstation --no-splash "$@"
+	# shellcheck disable=SC2086 # ES_EXTRA_ARGS is a list of arguments
+	emulationstation --no-splash $ES_EXTRA_ARGS "$@"
 	if [ -e /tmp/console.please ]; then
 		rm -f /tmp/console.please
 		break
