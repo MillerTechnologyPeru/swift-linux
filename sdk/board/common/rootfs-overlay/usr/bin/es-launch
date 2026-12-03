@@ -27,7 +27,13 @@ mkdir -p "${XDG_DATA_HOME}" 2>/dev/null || true
 
 case "$rom" in
 	*.sh|*.SH)
-		exec /bin/sh "$rom"
+		# Ports: the top clocks while they run (cpu-profile), as BananaOS
+		# runs them, and the frontend's profile after.
+		cpu-profile performance 2>/dev/null || true
+		status=0
+		/bin/sh "$rom" || status=$?
+		cpu-profile ui 2>/dev/null || true
+		exit "$status"
 		;;
 	*.squashfs|*.SQUASHFS)
 		name="$(basename "$rom")"
