@@ -1,0 +1,136 @@
+#!/bin/sh
+# Update the system on a board that boots its two root slots (A/B) through
+# U-Boot's extlinux.conf.
+#
+#   update-slot <rootfs.erofs>   write the image to the slot not running,
+#                                copy its kernel to that slot's directory on
+#                                the boot partition, and boot it next
+#   update-slot --switch [A|B]   boot a slot next (the other one by default),
+#                                writing nothing
+#   update-slot --status         the running slot and the one booting next
+#
+# The boot partition (mounted at /boot) holds each slot's kernel and device
+# tree in /A and /B, and extlinux/extlinux.conf has a LABEL for each, of
+# which DEFAULT boots. Nothing changes until the reboot, and the running slot
+# is never written: a slot that will not boot is undone by switching back,
+# from a shell on the running system, before rebooting into it.
+
+set -eu
+
+CONF=/boot/extlinux/extlinux.conf
+UUID_A=0a0a0a0a-0000-4000-8000-00000000000a
+UUID_B=0b0b0b0b-0000-4000-8000-00000000000b
+MNT=/run/update-slot
+
+die() { echo "update-slot: $*" >&2; exit 1; }
+
+slot_uuid() { if [ "$1" = A ]; then echo "$UUID_A"; else echo "$UUID_B"; fi; }
+other() { if [ "$1" = A ]; then echo B; else echo A; fi; }
+
+running_slot() {
+	case " $(cat /proc/cmdline) " in
+	*" root=PARTUUID=$UUID_A "*) echo A ;;
+	*" root=PARTUUID=$UUID_B "*) echo B ;;
+	*) die "the running root is neither slot A nor slot B" ;;
+	esac
+}
+
+next_slot() { sed -n 's/^DEFAULT[[:space:]]\{1,\}\([AB]\)[[:space:]]*$/\1/p' "$CONF"; }
+
+check_board() {
+	[ -f "$CONF" ] || die "no $CONF: this board does not boot through extlinux"
+	if ! grep -q '^LABEL A$' "$CONF" || ! grep -q '^LABEL B$' "$CONF"; then
+		die "$CONF has no A and B entries: this board does not boot two slots"
+	fi
+	grep -q ' /boot .* rw[, ]' /proc/mounts || die "/boot is not mounted read-write"
+}
+
+# Point DEFAULT at a slot. The new file is written beside the old one and
+# renamed over it, so an interrupted write leaves one or the other.
+set_next() {
+	sed "s/^DEFAULT[[:space:]].*/DEFAULT $1/" "$CONF" > "$CONF.new"
+	grep -q "^DEFAULT $1\$" "$CONF.new" || { rm -f "$CONF.new"; die "could not set DEFAULT $1"; }
+	sync
+	mv "$CONF.new" "$CONF"
+	sync
+}
+
+status() {
+	echo "running: $(running_slot)"
+	echo "next boot: $(next_slot)"
+}
+
+install() {
+	image=$1
+	[ -f "$image" ] || die "$image: no such file"
+	# EROFS's superblock magic, 0xE0F5E1E2 little-endian, at byte 1024.
+	magic=$(dd if="$image" bs=1 skip=1024 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')
+	[ "$magic" = e2e1f5e0 ] || die "$image is not an EROFS image"
+
+	run=$(running_slot)
+	target=$(other "$run")
+	dev=/dev/disk/by-partuuid/$(slot_uuid "$target")
+	[ -b "$dev" ] || die "slot $target's partition ($dev) is missing"
+	size=$(wc -c < "$image")
+	room=$(blockdev --getsize64 "$dev")
+	[ "$size" -le "$room" ] || die "$image ($size bytes) is larger than slot $target ($room bytes)"
+
+	# The kernel and device tree the boot partition needs for this board.
+	dtb=$(sed -n "/^LABEL $target\$/,/^LABEL/s,^[[:space:]]*FDT /$target/,,p" "$CONF" | head -1)
+	[ -n "$dtb" ] || die "no FDT line for slot $target in $CONF"
+
+	# Never boot a half-written slot: aim DEFAULT at the running one first.
+	[ "$(next_slot)" = "$run" ] || set_next "$run"
+
+	echo "writing $image to slot $target ($dev)"
+	dd if="$image" of="$dev" bs=4M conv=fsync 2>/dev/null
+	echo "verifying"
+	cmp -n "$size" "$image" "$dev" >/dev/null || die "slot $target does not match $image after writing"
+
+	mkdir -p "$MNT"
+	mount -t erofs -o ro "$dev" "$MNT"
+	trap 'umount "$MNT" 2>/dev/null || true' EXIT
+	[ -f "$MNT/boot/Image" ] && [ -f "$MNT/boot/$dtb" ] || die "the image has no /boot/Image or /boot/$dtb"
+	echo "copying slot $target's kernel and $dtb to /boot/$target"
+	mkdir -p "/boot/$target"
+	for f in Image "$dtb"; do
+		cp "$MNT/boot/$f" "/boot/$target/$f.new"
+		sync
+		mv "/boot/$target/$f.new" "/boot/$target/$f"
+	done
+	sync
+	umount "$MNT"
+	trap - EXIT
+
+	set_next "$target"
+	echo "slot $target boots next; reboot to start it"
+	echo "(update-slot --switch $run before rebooting goes back to slot $run)"
+}
+
+case "${1:-}" in
+-h | --help | "")
+	sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+	exit 0
+	;;
+esac
+
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+
+case "$1" in
+--status)
+	check_board
+	status
+	;;
+--switch)
+	check_board
+	slot=${2:-$(other "$(running_slot)")}
+	case "$slot" in A | B) ;; *) die "no slot $slot: A or B" ;; esac
+	[ -f "/boot/$slot/Image" ] || die "slot $slot has no kernel on the boot partition"
+	set_next "$slot"
+	status
+	;;
+*)
+	check_board
+	install "$1"
+	;;
+esac
