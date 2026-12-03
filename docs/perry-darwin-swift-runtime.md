@@ -11,7 +11,30 @@ Macs, as Perry's own CI does, **before** the Buildroot build, and hands it to
 Buildroot so that it is packaged into the rootfs of the arm64 and x86_64
 images.
 
-It is a design for the mechanism; nothing here is implemented yet.
+## Status
+
+Implemented for **x86_64 only**:
+
+- `.github/workflows/build-perry-darwin.yml` builds the stdlib and overlays,
+  checks provenance strictly, and publishes
+  `perry-swift-runtime-x86_64-<sha12>.tar.gz` (with a `.sha256`) to the
+  `perry-darwin-latest` release, keeping the last five commits'.
+- `build-images.yml` calls it before an x86_64 image.
+- ports' `perry-swift-runtime` installs it to `/usr/lib/perry/swift-runtime`,
+  and Perry selects it on x86_64.
+- Perry's loader uses `swift-runtime` beside itself when
+  `PERRY_SWIFT_RUNTIME` is unset.
+
+arm64 has no Swift runtime: its base is Apple's binaries (see
+[Licensing](#licensing-and-provenance)). The arm64 parts below are the design
+for that, not yet built.
+
+A `force` rebuild replaces an asset under the same name. A machine that
+already downloaded it keeps its copy: remove
+`$(BR2_DL_DIR)/perry-swift-runtime` there.
+
+A local x86_64 build of a Perry commit not yet published fails at the
+download; run `gh workflow run build-perry-darwin.yml` first.
 
 ## What Perry's CI does
 
@@ -44,9 +67,9 @@ On Linux, the loader finds the layer through one setting only:
 If the variable is not set, there is no Swift runtime, and Swift programs
 fail to load.
 
-`xcode-27` is a GitHub-hosted larger runner label set up for the
-MillerTechnologyPeru organization. It is not a self-hosted Mac: the jobs
-report runner names like `GitHub Actions 1000015194`.
+`xcode-27` is a standard GitHub-hosted label (an arm64 image with Xcode 27,
+listed in actions/runner-images beside `macos-26`). `macos-26` has Xcode 26,
+whose SDKs `build-swift-overlays.sh` refuses.
 
 ## What swift-linux needs
 
@@ -290,14 +313,11 @@ and lib32 builds are unaffected.
 
 ## Costs and risks
 
-- **Cost:** macOS larger runners are billed even for public repositories.
-  The expensive part runs once per Perry bump:
+- **Cost:** standard runners are free for public repositories; the `-xlarge`
+  labels are billed. The long part runs once per Perry bump:
   - about 2 × (stdlib + overlays) on `xcode-27`, plus the base on `macos-26`
     if it is kept;
   - the stdlib cache cuts the stdlib step to seconds after the first build.
-- **Runner access:** the `xcode-27` runner group must allow
-  MillerTechnologyPeru/swift-linux, not only Perry. Check this in the
-  organization's runner settings before the first run.
 - **Xcode drift:** Perry pins `DEVELOPER_DIR` to Xcode 27.2.
   - Use the same value, ideally read from Perry's workflow at the commit,
     so the two never disagree.
@@ -311,20 +331,7 @@ and lib32 builds are unaffected.
   matters on the 4 GB images. Measure it after the first build, and compare
   with the space the image reserves for its rootfs.
 
-## Implementation checklist
+## Not yet verified
 
-1. Check `xcode-27` runner group access for swift-linux.
-2. Perry: default `PERRY_SWIFT_RUNTIME` to `<exe dir>/swift-runtime`. Push
-   to Perry master, then bump `PERRY_VERSION`.
-3. swift-linux: add `.github/workflows/build-perry-darwin.yml` (dispatch
-   and call). Run it by hand for the current `PERRY_VERSION` with publish
-   disabled, and inspect the artifacts and the provenance output.
-4. Decide on arm64 (option 1 above) and enable publishing to
-   `perry-darwin-latest` (needs the user's approval).
-5. buildroot-ports: add `package/tools/perry-swift-runtime` (Config.in, .mk,
-   sha256 check hook). Select it from Perry on arm64 and x86_64.
-6. swift-linux: wire `perry-darwin` into `build-images.yml` (resolve outputs,
-   the job, and the image job's `needs`/`if`).
-7. Test: an x86_64 image in QEMU (see `x86-qemu-test-recipe` notes) running
-   a Mac Swift fixture through binfmt_misc. Then the X55 (arm64) with an iOS
-   Swift program.
+- A first run of the workflow, and the unpacked size of the layer.
+- A Mac Swift program on an x86_64 image.
