@@ -1,0 +1,32 @@
+Subject: [PATCH] mini-ppc: emit fsqrt only on CPUs that have it
+
+fsqrt and fsqrts are optional instructions before Power ISA 2.x: the
+G3 and G4 (750, 7400, 7447A and the like) do not implement them, and
+Math.Sqrt and MathF.Sqrt, turned into them unconditionally, killed the
+process with an illegal instruction. Use them where the CPU reports ISA
+2.x (POWER4, the 970 and later) and call sqrt () elsewhere.
+---
+--- a/mono/mini/mini-ppc.c
++++ b/mono/mini/mini-ppc.c
+@@ -5660,7 +5660,9 @@
+ 
+ 	if (cmethod->klass == mono_class_try_get_math_class ()) {
+ 		if (strcmp (cmethod->name, "Sqrt") == 0) {
+-			opcode = OP_SQRT;
++			/* fsqrt is optional before ISA 2.x: the G3 and G4 trap on it, so they call sqrt () instead. */
++			if (cpu_hw_caps & PPC_ISA_2X)
++				opcode = OP_SQRT;
+ 		} else if (strcmp (cmethod->name, "Abs") == 0 && fsig->params [0]->type == MONO_TYPE_R8) {
+ 			opcode = OP_ABS;
+ 		}
+@@ -5746,7 +5748,9 @@
+ 	}
+ 	if (cmethod->klass == mono_class_try_get_mathf_class ()) {
+ 		if (strcmp (cmethod->name, "Sqrt") == 0) {
+-			opcode = OP_SQRTF;
++			/* As Math.Sqrt: fsqrts is optional before ISA 2.x. */
++			if (cpu_hw_caps & PPC_ISA_2X)
++				opcode = OP_SQRTF;
+ 		} /* XXX: POWER has no single-precision normal FPU abs? */
+ 
+ 		if (opcode && fsig->param_count == 1) {
