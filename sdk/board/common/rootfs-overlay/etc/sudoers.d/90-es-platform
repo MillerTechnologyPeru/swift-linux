@@ -8,7 +8,7 @@
 # sudo -n failed - EmulationStation's Wi-Fi menu among them.
 # es-squashfs only mounts validated paths read-only with nosuid/nodev under
 # /run/es-squash; the app inside the image runs as the session user.
-# binfmtctl toggles only the two handlers this image registers, by name
+# binfmtctl toggles only the handlers this image registers, by name
 # from a fixed list - the native arm64 Steam client needs the x86
 # handlers off while it starts (see steam-run).
 # system-install erases the internal disk: it authenticates intent with an
