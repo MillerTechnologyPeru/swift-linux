@@ -1,13 +1,16 @@
 #!/bin/sh
 # Enable or disable a registered binfmt_misc handler.
 #
-#   binfmtctl disable box64|box86
-#   binfmtctl enable  box64|box86
-#   binfmtctl status  box64|box86     - prints "enabled"/"disabled"/"absent"
+#   binfmtctl disable <handler>
+#   binfmtctl enable  <handler>
+#   binfmtctl status  <handler>       - prints "enabled"/"disabled"/"absent"
+#
+# Handlers: perry (Mach-O, thin and universal), wine, bluebox (PEF and
+# MacBinary), box64, box86.
 #
 # Writing to /proc/sys/fs/binfmt_misc needs root, and the frontend runs as
 # the session user, so this re-execs through the NOPASSWD rule in
-# /etc/sudoers.d/90-es-platform. Toggling only ever touches the two handlers
+# /etc/sudoers.d/90-es-platform. Toggling only ever touches the handlers
 # this image registers (see S07binfmt) - the name is matched against that
 # fixed list rather than passed through, since the sudoers rule makes
 # anything this script accepts reachable by the session user.
@@ -19,21 +22,29 @@
 
 BINFMT=/proc/sys/fs/binfmt_misc
 
+# A handler's binfmt_misc entries: Perry and BlueBox register two each.
 case "$2" in
-	box64|box86) name="$2" ;;
+	perry) entries="perry perry-fat" ;;
+	bluebox) entries="bluebox bluebox-macbinary" ;;
+	wine|box64|box86) entries="$2" ;;
 	*) echo "binfmtctl: unknown handler: $2" >&2; exit 1 ;;
 esac
 
-entry="${BINFMT}/${name}"
+set_all() {
+	for e in ${entries}; do
+		[ -e "${BINFMT}/$e" ] || continue
+		echo "$1" > "${BINFMT}/$e" 2>/dev/null || return 1
+	done
+}
+
+entry="${BINFMT}/${entries%% *}"
 
 case "$1" in
 	disable)
-		[ -e "${entry}" ] || exit 0
-		echo 0 > "${entry}" 2>/dev/null || exit 1
+		set_all 0 || exit 1
 		;;
 	enable)
-		[ -e "${entry}" ] || exit 0
-		echo 1 > "${entry}" 2>/dev/null || exit 1
+		set_all 1 || exit 1
 		;;
 	status)
 		if [ ! -e "${entry}" ]; then
@@ -45,7 +56,7 @@ case "$1" in
 		fi
 		;;
 	*)
-		echo "usage: binfmtctl enable|disable|status box64|box86" >&2
+		echo "usage: binfmtctl enable|disable|status perry|wine|bluebox|box64|box86" >&2
 		exit 1
 		;;
 esac
