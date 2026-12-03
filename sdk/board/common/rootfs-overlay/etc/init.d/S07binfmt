@@ -3,7 +3,9 @@
 # native ones:
 #
 #   perry         Mach-O (Darwin) programs of this machine's architecture,
-#                 thin and universal, through Perry. On every image.
+#                 thin and universal, through Perry, and on a 64-bit image
+#                 with a 32-bit companion its 32-bit ones (armv7, i386)
+#                 through perry32. On every image.
 #   wine          Windows (PE, and DOS MZ) programs, through Wine.
 #   bluebox       PowerPC PEF programs (classic Mac OS), and MacBinary III
 #                 files holding one, through BlueBox.
@@ -48,6 +50,18 @@ perry() {
 		*) return 0 ;;
 	esac
 	register perry 0 "$magic" '\xff\xff\xff\xff\xff\xff\xff\xff' "$loader" ''
+	# The 32-bit programs of a 64-bit image (armv7 on arm64, i386 on
+	# x86_64): perry hands them to perry32, which the 32-bit companion puts
+	# beside it, and the CPU runs natively (AArch32, or x86's 32-bit mode).
+	if [ -x /usr/lib/perry/perry32 ]; then
+		case "$(uname -m)" in
+			aarch64) magic32='\xce\xfa\xed\xfe\x0c\x00\x00\x00' ;;
+			x86_64) magic32='\xce\xfa\xed\xfe\x07\x00\x00\x00' ;;
+			*) magic32='' ;;
+		esac
+		[ -n "$magic32" ] && register perry32 0 "$magic32" \
+			'\xff\xff\xff\xff\xff\xff\xff\xff' /usr/bin/perry ''
+	fi
 	# Universal binaries: 0xcafebabe and a count of architectures, which
 	# Java class files share the magic with; their version there (45 and
 	# up) is what the mask's last byte, allowing counts below 16, tells
@@ -96,7 +110,7 @@ start() {
 }
 
 stop() {
-	for h in perry perry-fat wine bluebox bluebox-macbinary box64 box86; do
+	for h in perry perry32 perry-fat wine bluebox bluebox-macbinary box64 box86; do
 		[ -w "${BINFMT}/$h" ] && echo -1 > "${BINFMT}/$h" 2>/dev/null
 	done
 	return 0
