@@ -5,7 +5,7 @@
 #   binfmtctl enable  <handler>
 #   binfmtctl status  <handler>       - prints "enabled"/"disabled"/"absent"
 #
-# Handlers: perry (Mach-O, thin and universal), wine, bluebox (PEF and
+# Handlers: perry (Mach-O, thin, 32-bit and universal), wine, bluebox (PEF and
 # MacBinary), box64, box86.
 #
 # Writing to /proc/sys/fs/binfmt_misc needs root, and the frontend runs as
@@ -22,9 +22,9 @@
 
 BINFMT=/proc/sys/fs/binfmt_misc
 
-# A handler's binfmt_misc entries: Perry and BlueBox register two each.
+# A handler's binfmt_misc entries: Perry registers up to three, BlueBox two.
 case "$2" in
-	perry) entries="perry perry-fat" ;;
+	perry) entries="perry perry32 perry-fat" ;;
 	bluebox) entries="bluebox bluebox-macbinary" ;;
 	wine|box64|box86) entries="$2" ;;
 	*) echo "binfmtctl: unknown handler: $2" >&2; exit 1 ;;
