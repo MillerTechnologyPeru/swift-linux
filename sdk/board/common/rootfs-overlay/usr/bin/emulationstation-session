@@ -8,9 +8,11 @@
 # unless it left /tmp/console.please (its QUIT TO CONSOLE entry), in which
 # case Sway exits too and sway-session leaves a shell on the console.
 
+# --no-splash, as upstream starts it: the fork's own splash is its default
+# image, Batocera's logo, which upstream never shows either.
 rm -f /tmp/console.please
 while :; do
-	emulationstation "$@"
+	emulationstation --no-splash "$@"
 	if [ -e /tmp/console.please ]; then
 		rm -f /tmp/console.please
 		break
