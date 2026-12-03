@@ -148,6 +148,9 @@ fi
 # one-shot step runs from NetworkManager's dispatcher when a connection comes
 # up (/etc/NetworkManager/dispatcher.d/50-sntp); ntpd keeps time after it.
 rm -f "${TARGET_DIR}/etc/init.d/S48sntp"
+# Samba (network.config) is installed but not started: no boot script, so
+# smbd and nmbd run only when someone starts them by hand.
+rm -f "${TARGET_DIR}/etc/init.d/S91smb"
 # And the SysV half of the same thing, which the line above does not reach.
 # urandom-scripts installs /etc/init.d/S01seedrng; it is not selected any
 # more (BR2_PACKAGE_INITSCRIPTS comes with BR2_INIT_BUSYBOX, and this is
