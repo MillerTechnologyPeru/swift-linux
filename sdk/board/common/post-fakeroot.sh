@@ -48,3 +48,11 @@ if [ ! -L "${TARGET_DIR}/etc/timezone" ] || [ ! -f "${TARGET_DIR}/usr/share/swif
 	ln -s /data/lib/localtime "${TARGET_DIR}/etc/localtime"
 	ln -s /data/lib/timezone "${TARGET_DIR}/etc/timezone"
 fi
+
+# The X.org server, where a board ships one (apple-ibook-g4-r200), runs as
+# root: without logind to hand it the GPU and the input devices, it opens
+# them itself. Set here, under fakeroot, where the file is root's.
+if [ -f "${TARGET_DIR}/usr/bin/Xorg" ] && [ ! -L "${TARGET_DIR}/usr/bin/Xorg" ]; then
+	chown 0:0 "${TARGET_DIR}/usr/bin/Xorg"
+	chmod 4755 "${TARGET_DIR}/usr/bin/Xorg"
+fi
