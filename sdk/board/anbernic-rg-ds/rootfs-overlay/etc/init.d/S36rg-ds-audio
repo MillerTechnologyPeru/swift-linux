@@ -1,0 +1,51 @@
+#!/bin/sh
+# The RG DS's sound, as BananaOS sets it (its bananad):
+#
+#   - the rk817's output path to HP, which drives both the headphone jack
+#     and, on the RG DS, the speaker amplifier;
+#   - the microphone: the ADC at 0 dB (the rk817's Master is the DAC's and
+#     the ADC's volume both) and the preamp at 12, where the DS games'
+#     thresholds expect a voice;
+#   - on the RG DS, its one card, the speaker amplifier ("Internal
+#     Speakers", a pin switch) off while headphones are in, or the speakers
+#     play along: usr/libexec/rg-ds/jack-watch follows the jack.
+#
+# Playback and capture share the codec's I2S, which takes one rate for
+# both; PipeWire runs both at its 48 kHz. The RG DS Plus's speakers are a
+# card of their own (the aw88166 amplifiers) and its rk817 drives only the
+# jack, so there is nothing to switch.
+PIDFILE=/run/rg-ds-jack-watch.pid
+
+codec_card() {
+	grep -i 'rk817' /proc/asound/cards | sed -n 's/^ *\([0-9][0-9]*\) \[.*/\1/p' | head -1
+}
+
+start() {
+	card=""
+	# The codec can probe after this runs.
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		card=$(codec_card)
+		[ -n "$card" ] && break
+		sleep 0.5
+	done
+	[ -n "$card" ] || return 0
+	amixer -q -c "$card" sset 'Playback Mux' HP 2>/dev/null
+	amixer -q -c "$card" cset name='Master Capture Volume' 255,255 2>/dev/null
+	amixer -q -c "$card" sset 'Mic Capture Gain' 12 2>/dev/null
+	if amixer -c "$card" controls 2>/dev/null | grep -q "name='Internal Speakers Switch'"; then
+		start-stop-daemon -S -b -m -p "$PIDFILE" -x /usr/libexec/rg-ds/jack-watch -- "$card"
+	fi
+}
+
+stop() {
+	start-stop-daemon -K -q -p "$PIDFILE" 2>/dev/null
+	rm -f "$PIDFILE"
+	return 0
+}
+
+case "$1" in
+	start) start ;;
+	stop) stop ;;
+	restart) stop; start ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
