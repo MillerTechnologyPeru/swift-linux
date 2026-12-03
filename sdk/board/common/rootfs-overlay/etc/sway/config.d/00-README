@@ -1,0 +1,3 @@
+# Sway reads every file here after /etc/sway/config. Boards add their own
+# (output layout, touchscreen mapping) from their rootfs overlays; this one
+# is here so the directory always exists.
