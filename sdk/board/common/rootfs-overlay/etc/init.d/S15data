@@ -279,7 +279,14 @@ start() {
 		dest="${pair#* }"
 		[ -e "${link}" ] && continue
 		mkdir -p "$(dirname "${link}")"
-		chown user:user "$(dirname "${link}")" 2>/dev/null || true
+		# Every directory made for it belongs to the user, not only the
+		# innermost: a root-owned ~/.local kept the user from creating
+		# ~/.local/lib or ~/.local/bin (Python's user site-packages).
+		dir="$(dirname "${link}")"
+		while [ "${dir}" != /home/user ] && [ "${dir}" != / ]; do
+			chown user:user "${dir}" 2>/dev/null || true
+			dir="$(dirname "${dir}")"
+		done
 		ln -s "${dest}" "${link}"
 		chown -h user:user "${link}" 2>/dev/null || true
 	done
