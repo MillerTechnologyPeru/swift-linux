@@ -256,6 +256,14 @@ start() {
 	fi
 	mount -o bind "${DATA}/home" /home
 
+	# Homebrew's default prefix, which brew-setup installs into: owned by the
+	# default user, so the installer needs no sudo. On the data partition,
+	# through /home, where it survives reboots and A/B updates.
+	if [ -x /usr/bin/brew-setup ] && [ ! -d "${DATA}/home/linuxbrew/.linuxbrew" ]; then
+		mkdir -p "${DATA}/home/linuxbrew/.linuxbrew"
+		chown -R user:user "${DATA}/home/linuxbrew"
+	fi
+
 	# The app managers keep their mutable state in the save tree through
 	# home-skeleton symlinks (flatpak's ~/.var, lutris' data and config,
 	# heroic's config). A home provisioned by an older image predates
