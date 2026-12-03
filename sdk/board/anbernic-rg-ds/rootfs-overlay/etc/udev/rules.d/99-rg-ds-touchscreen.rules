@@ -1,0 +1,13 @@
+# Anbernic RG DS and RG DS Plus: one Goodix touchscreen per panel, identical
+# but for their I2C bus. Sway maps a touchscreen it has no output for over
+# the whole layout, the two panels side by side (/etc/sway/config.d/
+# 50-dual-screen), so each is squeezed into its half: the top panel's
+# (fe5c0000) the left, the bottom's (fe5e0000) the right. Upstream's
+# matrices.
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", \
+  ENV{ID_PATH}=="platform-fe5c0000.i2c", \
+  ENV{LIBINPUT_CALIBRATION_MATRIX}="0.5 0 0 0 1 0"
+
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", \
+  ENV{ID_PATH}=="platform-fe5e0000.i2c", \
+  ENV{LIBINPUT_CALIBRATION_MATRIX}="0.5 0 0.5 0 1 0"
