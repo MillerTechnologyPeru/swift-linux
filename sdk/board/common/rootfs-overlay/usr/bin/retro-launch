@@ -86,7 +86,20 @@ savestate_directory = "${saves}"
 EOF
 hotkeys >> "${snippet}"
 
-exec retroarch \
+# The system's clock profile while it plays (cpu-profile), as BananaOS
+# sets them per system, and the frontend's again after.
+case "${system}" in
+	nes|gbc|gb|megadrive|pcengine|mastersystem|gamegear) profile=powersave ;;
+	snes|nds) profile=performance ;;
+	psx) profile=steady ;;
+	*) profile=balanced ;;
+esac
+cpu-profile "${profile}" 2>/dev/null || true
+
+status=0
+retroarch \
 	--libretro "${core}" \
 	--appendconfig "${snippet}" \
-	"${rom}"
+	"${rom}" || status=$?
+cpu-profile ui 2>/dev/null || true
+exit "${status}"
