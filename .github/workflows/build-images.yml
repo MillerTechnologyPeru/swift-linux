@@ -203,16 +203,18 @@ jobs:
           fi
           echo "building $DEVICE ($arch, companion $companion)"
 
-  # Darwin's Swift runtime for the x86_64 image's Perry, built on GitHub's
+  # Darwin's Swift runtime for arm64 and x86_64 images, built on GitHub's
   # Macs before the image, which downloads it. Done in under a minute when the
   # Perry commit is already published.
   perry-darwin:
     name: Perry Darwin runtime
     needs: resolve
-    if: ${{ contains(needs.resolve.outputs.arches, 'x86_64') }}
+    if: ${{ (contains(needs.resolve.outputs.arches, 'x86_64') || contains(needs.resolve.outputs.arches, 'arm64')) }}
     permissions:
       contents: write
     uses: ./.github/workflows/build-perry-darwin.yml
+    with:
+      arches: ${{ needs.resolve.outputs.arches }}
 
   image:
     name: Image (${{ inputs.device || matrix.arch }})
@@ -263,7 +265,7 @@ jobs:
       # since a job's "if" cannot see the matrix: arm64 and ppc images do not
       # need the runtime.
       - name: Require the Perry Darwin runtime
-        if: ${{ matrix.arch == 'x86_64' && needs.perry-darwin.result != 'success' }}
+        if: ${{ (matrix.arch == 'x86_64' || matrix.arch == 'arm64') && needs.perry-darwin.result != 'success' }}
         run: |
           echo "the Perry Darwin runtime was not built - see the perry-darwin job" >&2
           exit 1
