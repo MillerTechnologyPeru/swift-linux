@@ -13,7 +13,7 @@
 # under /run/es-squash, upper and work under /data/saves - the writes
 # belong to the save tree.
 #
-# The sudoers rule (/etc/sudoers.d/es-platform) lets the session user run
+# The sudoers rule (/etc/sudoers.d/90-es-platform) lets the session user run
 # this without a password, so it validates its arguments instead of
 # trusting them: mountpoints must live under /run/es-squash, and images
 # are mounted read-only with nosuid/nodev - a setuid binary inside a
