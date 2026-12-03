@@ -16,6 +16,9 @@ fi
 # Remove files from earlier layouts. The rootfs overlay only adds files, so
 # anything renamed or replaced would otherwise linger in an incremental build.
 rm -f "${TARGET_DIR}/etc/init.d/S05data"
+# sudoers.d's files are numbered now, so that the helpers' NOPASSWD rule is
+# read after %wheel's and wins.
+rm -f "${TARGET_DIR}/etc/sudoers.d/wheel" "${TARGET_DIR}/etc/sudoers.d/es-platform"
 # Pre-OpenRC eudev installed S10udevd; under OpenRC udev is started from the
 # sysinit runlevel instead, and a lingering S10udevd would start a second
 # udevd from sysv-rcs.
