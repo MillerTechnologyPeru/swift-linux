@@ -121,6 +121,22 @@ rm -f "${TARGET_DIR}/etc/init.d/S30cgroupfs2"
 # the seed can actually persist - drop the boot-runlevel copy.
 rm -f "${TARGET_DIR}/etc/runlevels/boot/seedrng"
 
+# Let 32-bit programs map memory down to 4 KiB. BlueBox and Perry place guest
+# code and data at the low addresses classic Mac OS and Darwin programs were
+# linked at, which the kernel's default floor (64 KiB) refuses; Wine's 32-bit
+# Windows programs want the same. Set on the 32-bit PowerPC and i386 targets
+# only, by S02sysctl at boot.
+mmap_conf="${TARGET_DIR}/etc/sysctl.d/10-mmap-min-addr.conf"
+if grep -qE '^BR2_(powerpc|i386)=y$' "${BR2_CONFIG}" 2>/dev/null; then
+	mkdir -p "${TARGET_DIR}/etc/sysctl.d"
+	cat > "${mmap_conf}" <<'EOF'
+# Low memory mappings for BlueBox, Perry and Wine's 32-bit programs.
+vm.mmap_min_addr = 4096
+EOF
+else
+	rm -f "${mmap_conf}"
+fi
+
 # PipeWire's ALSA configuration - the default PCM and mixer routed through it -
 # installs in /usr/share/alsa/alsa.conf.d, which this alsa-lib's alsa.conf
 # never reads: it looks in /etc/alsa/conf.d. Without it the default device
