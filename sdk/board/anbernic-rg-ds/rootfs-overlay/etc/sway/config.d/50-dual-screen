@@ -21,3 +21,7 @@ for_window [app_id="emulationstation"] reload
 # A dual-screen program's second window goes to the bottom panel, which
 # comes on for it: the titles upstream matches.
 for_window [title=".*(Secondary|\[w2\]|Sub|Bottom|Screen 2|GamePad).*"] output DSI-1 power on, move window to output DSI-1
+
+# Banana Player's controls window: on the bottom panel, which comes on for it.
+for_window [title="^banana-player controls$"] output DSI-1 power on, move window to output DSI-1, fullscreen enable
+for_window [title="^banana-player$"] fullscreen enable
