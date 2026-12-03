@@ -1,0 +1,30 @@
+#!/bin/sh
+# Keep the RG DS's speaker amplifier off while headphones are in.
+#
+#   jack-watch <card>
+#
+# The headphone jack is a control of the card ("... Jack", from the device
+# tree's hp-det GPIO); every change of a control is a line from "amixer
+# events", after which the jack is read again and "Internal Speakers
+# Switch" set to its opposite.
+card="$1"
+[ -n "$card" ] || { echo "usage: jack-watch <card>" >&2; exit 1; }
+
+jack=$(amixer -c "$card" controls 2>/dev/null | sed -n "s/.*name='\([^']* Jack\)'.*/\1/p" | head -1)
+[ -n "$jack" ] || { echo "jack-watch: card $card has no jack control" >&2; exit 1; }
+
+sync_speakers() {
+	if amixer -c "$card" cget name="$jack" 2>/dev/null | grep -q ': values=on'; then
+		want=off
+	else
+		want=on
+	fi
+	[ "$want" = "$last" ] && return
+	amixer -q -c "$card" cset name='Internal Speakers Switch' "$want" && last=$want
+}
+
+last=""
+sync_speakers
+amixer -c "$card" events 2>/dev/null | while read -r _; do
+	sync_speakers
+done
