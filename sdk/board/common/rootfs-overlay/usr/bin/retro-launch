@@ -41,6 +41,41 @@ if [ ! -f "${user_cfg}" ] && [ -f /etc/retroarch.cfg ]; then
 	cp /etc/retroarch.cfg "${user_cfg}"
 fi
 
+# Hotkeys, from player 1's controller, as upstream sets them: Select held is
+# the hotkey, and with it Start exits the game, X opens RetroArch's menu, R
+# saves a state, L loads one and Y shows the frame rate. They are bound to
+# that controller's own button numbers, read from its autoconfig file - on
+# the handhelds, InputPlumber's single virtual gamepad (a DualSense), which
+# stands in for the separate devices of the buttons and the sticks. Nothing
+# is written for a controller without an autoconfig or without Select and
+# Start, leaving RetroArch's own hotkey settings in place.
+autoconfig_dir=/usr/share/libretro/autoconfig
+
+# The name of player 1's controller: the first joystick device.
+first_joystick() {
+	for js in /sys/class/input/js*; do
+		[ -e "${js}/device/name" ] || continue
+		printf '%s %s\n' "${js##*js}" "$(cat "${js}/device/name")"
+	done | sort -n | head -1 | cut -d' ' -f2-
+}
+
+hotkeys() {
+	name=$(first_joystick)
+	[ -n "${name}" ] || return 0
+	cfg=$(grep -rlxF "input_device = \"${name}\"" "${autoconfig_dir}" 2>/dev/null | head -1)
+	[ -n "${cfg}" ] || return 0
+	bind() { sed -n "s/^input_$1 *= *\"\([^\"]*\)\".*/\1/p" "${cfg}" | head -1; }
+	select=$(bind select_btn)
+	start=$(bind start_btn)
+	[ -n "${select}" ] && [ -n "${start}" ] || return 0
+	echo "input_enable_hotkey_btn = \"${select}\""
+	echo "input_exit_emulator_btn = \"${start}\""
+	for pair in menu_toggle:x fps_toggle:y save_state:r load_state:l; do
+		btn=$(bind "${pair#*:}_btn")
+		[ -z "${btn}" ] || echo "input_${pair%%:*}_btn = \"${btn}\""
+	done
+}
+
 # Per-system snippet, regenerated each launch (it is derived, not state).
 runtime_dir="${XDG_RUNTIME_DIR:-/tmp}"
 mkdir -p "${runtime_dir}"
@@ -49,6 +84,7 @@ cat > "${snippet}" <<EOF
 savefile_directory = "${saves}"
 savestate_directory = "${saves}"
 EOF
+hotkeys >> "${snippet}"
 
 exec retroarch \
 	--libretro "${core}" \
