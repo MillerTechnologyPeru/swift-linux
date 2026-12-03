@@ -1,0 +1,17 @@
+#!/bin/sh
+# The RG DS's Wi-Fi (RTL8821CS on SDIO) does not come back from a suspend by
+# itself, as BananaOS found: its driver is unloaded before and loaded again
+# after, and NetworkManager reconnects. Run by pm-suspend with pre or post.
+case "$1" in
+pre)
+	[ -d /sys/module/rtw88_8821cs ] || exit 0
+	touch /run/sleep-wifi-unloaded
+	modprobe -r rtw88_8821cs 2>/dev/null
+	;;
+post)
+	[ -f /run/sleep-wifi-unloaded ] || exit 0
+	rm -f /run/sleep-wifi-unloaded
+	modprobe rtw88_8821cs 2>/dev/null
+	;;
+esac
+exit 0
