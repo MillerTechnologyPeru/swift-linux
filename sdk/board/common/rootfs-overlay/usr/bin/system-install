@@ -256,7 +256,7 @@ strip_installer() { # <root partition>
 		rm -f "$m/usr/bin/system-install" \
 			"$m/usr/share/es-tools/Install to Internal Disk.sh"
 		sed -i 's|, /usr/bin/system-install||' \
-			"$m/etc/sudoers.d/es-platform" 2>/dev/null || true
+			"$m/etc/sudoers.d/90-es-platform" 2>/dev/null || true
 		umount "$m"
 	else
 		say "WARNING: could not mount the installed root to remove the installer"
