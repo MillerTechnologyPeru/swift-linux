@@ -1,0 +1,28 @@
+#!/bin/sh
+# How long the boot took, to read later: /var/log/boot.txt (the kernel's
+# start of init and the milestones boot-mark noted: the default
+# runlevel's scripts, S00boot-mark to this one, and the session's and
+# EmulationStation's starts) and /var/log/dmesg.txt (the kernel's log).
+# /var/log is on the data partition, and the previous boot's is kept in
+# /data/tmp.last. Written 20 s after this runs, so the frontend's start is
+# in it; boot-log can be run again at any time.
+write_log() {
+	{
+		date
+		cat /proc/cmdline
+		t=$(dmesg 2>/dev/null | sed -n 's/^\[ *\([0-9.]*\)\] Run .* as init process.*/\1/p' | head -1)
+		[ -n "$t" ] && printf '%-32s %8s s\n' "kernel: init started" "$t"
+		cat /run/boot-times 2>/dev/null
+	} > /var/log/boot.txt.new 2>/dev/null && mv -f /var/log/boot.txt.new /var/log/boot.txt
+	dmesg > /var/log/dmesg.txt 2>/dev/null
+}
+
+case "$1" in
+	start)
+		/usr/bin/boot-mark "init: default runlevel done"
+		(sleep 20; write_log) >/dev/null 2>&1 &
+		;;
+	stop) write_log ;;
+	restart) write_log ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
