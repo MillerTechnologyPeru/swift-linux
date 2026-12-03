@@ -11,7 +11,7 @@
 # Implemented over nmcli: NetworkManager is the manager on every image
 # (see sdk/defconfig/network.config). Changing network state is root-only
 # and the frontend runs as the session user, so re-exec through the
-# NOPASSWD rule in /etc/sudoers.d/es-platform.
+# NOPASSWD rule in /etc/sudoers.d/90-es-platform.
 [ "$(id -u)" = "0" ] || exec sudo -n "$0" "$@"
 
 # -t (terse) with an explicit field list is the parseable form: one record
