@@ -39,7 +39,12 @@ case "$1" in
 		[ -f "$image" ] || { echo "es-squashfs: no such image: $image" >&2; exit 1; }
 		valid_dir "$dir" || { echo "es-squashfs: refusing mountpoint outside $BASE" >&2; exit 1; }
 		mkdir -p "$dir" || exit 1
-		mount -t squashfs -o loop,ro,nosuid,nodev "$image" "$dir" || { rmdir "$dir" 2>/dev/null; exit 1; }
+		opts=loop,ro,nosuid,nodev
+		# A self-executing app bundle (make-app-bundle.sh --pack) starts
+		# with its #!/bin/sh self-mount header, and its filesystem 4096
+		# bytes in.
+		[ "$(head -c 2 "$image")" = '#!' ] && opts="$opts,offset=4096"
+		mount -t squashfs -o "$opts" "$image" "$dir" || { rmdir "$dir" 2>/dev/null; exit 1; }
 		;;
 	umount)
 		dir="$2"
