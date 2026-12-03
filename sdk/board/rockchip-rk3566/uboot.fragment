@@ -1,0 +1,6 @@
+# Straight to the kernel: no autoboot countdown, and no board or CPU banner
+# to print first, as BananaOS sets U-Boot on the RG DS.
+CONFIG_BOOTDELAY=0
+CONFIG_AUTOBOOT=y
+# CONFIG_DISPLAY_BOARDINFO is not set
+# CONFIG_DISPLAY_CPUINFO is not set
