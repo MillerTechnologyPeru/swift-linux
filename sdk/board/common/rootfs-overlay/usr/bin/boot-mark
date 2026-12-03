@@ -1,0 +1,9 @@
+#!/bin/sh
+# Note a boot milestone: its name and the seconds since the kernel started,
+# in /run/boot-times, which S99boot-log copies into /var/log/boot.txt.
+# After BananaOS's rcS mark().
+#
+#   boot-mark <milestone>
+read -r up _ < /proc/uptime
+printf '%-32s %8s s\n' "$*" "$up" >> /run/boot-times 2>/dev/null
+exit 0
