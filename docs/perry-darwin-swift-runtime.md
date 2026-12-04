@@ -13,10 +13,13 @@ The 32-bit companions and PowerPC do not install a Swift layer.
 `build-perry-darwin.yml` builds Swift's runtime and standard library from
 swift.org sources and Perry's frameworks and overlays from its `Darwin/`
 sources. The jobs run on GitHub-hosted `xcode-27` runners with Xcode 27.2 and
-use `iphoneos-arm64` or `macosx-x86_64` for the standard library. Both
-architectures run the strict provenance check before packaging. Arm64 also
-runs the Armv8.0 instruction check on the standard library and the assembled
-layer. Perry's fixture build still uses the simulator SDK for reference runs.
+use `iphoneos-arm64` or `macosx-x86_64` for the standard library. The
+standard library and the overlays are separate jobs that run in parallel,
+since the overlays build against the SDK's interfaces; a Linux job then
+merges the two into one runtime directory. Each half passes the strict
+provenance check, and on arm64 the Armv8.0 instruction check, and the merged
+directory passes the provenance check again. Perry's fixture build still uses
+the simulator SDK for reference runs.
 
 `build-images.yml` calls the runtime workflow for the requested arm64 and
 x86_64 images, including scheduled builds. A runtime failure stops the
