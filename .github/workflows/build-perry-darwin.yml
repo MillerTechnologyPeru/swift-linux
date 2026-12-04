@@ -158,10 +158,13 @@ jobs:
           path: perry-swift-stdlib.tar.gz
           retention-days: 7
 
-  # Perry's Swift overlays and frameworks (Darwin/), over the standard library.
+  # Perry's Swift overlays and frameworks (Darwin/). They build against the
+  # SDK's interfaces and need nothing of the standard library built above, so
+  # they run beside it, into a directory of their own.
   overlays:
     name: Swift overlays ${{ matrix.arch }}
-    needs: [resolve, stdlib]
+    needs: resolve
+    if: needs.resolve.outputs.builds != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -190,25 +193,63 @@ jobs:
           key: perry-overlay-sources-${{ hashFiles('Scripts/build-foundation.sh', 'Scripts/build-swiftui.sh', 'Darwin/SwiftUI/*/Package.resolved') }}
           restore-keys: perry-overlay-sources-
 
+      - name: Build the overlays
+        run: Scripts/build-swift-overlays.sh .build/perry-swift-overlays-${{ matrix.arch }} ${{ matrix.arch }}
+
+      - name: Check their provenance
+        run: Scripts/check-runtime-provenance.sh .build/perry-swift-overlays-${{ matrix.arch }}
+
+      - name: Check their instructions
+        if: matrix.arch == 'arm64'
+        run: Scripts/check-armv8.sh .build/perry-swift-overlays-${{ matrix.arch }}
+
+      - name: Pack the overlays
+        run: tar -czf perry-swift-overlays.tar.gz -C .build/perry-swift-overlays-${{ matrix.arch }} .
+
+      - name: Upload the overlays
+        uses: actions/upload-artifact@v4
+        with:
+          name: perry-swift-overlays-${{ matrix.arch }}
+          path: perry-swift-overlays.tar.gz
+          retention-days: 7
+
+  # The two halves as one runtime directory. Only copies files, so it needs no
+  # Mac: the instruction check, which does, ran on each half.
+  package:
+    name: Package the runtime ${{ matrix.arch }}
+    needs: [resolve, stdlib, overlays]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.builds) }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Perry
+        uses: actions/checkout@v4
+        with:
+          repository: MillerTechnologyPeru/Perry
+          ref: ${{ needs.resolve.outputs.sha }}
+
       - name: Download the standard library
         uses: actions/download-artifact@v4
         with:
           name: perry-swift-stdlib-${{ matrix.target }}
 
-      - name: Unpack the standard library
+      - name: Download the overlays
+        uses: actions/download-artifact@v4
+        with:
+          name: perry-swift-overlays-${{ matrix.arch }}
+
+      # The overlays over the standard library's libraries.
+      - name: Merge them
         run: |
+          set -eu
           mkdir -p .build/perry-swift-runtime-${{ matrix.arch }}
           tar -xzf perry-swift-stdlib.tar.gz -C .build/perry-swift-runtime-${{ matrix.arch }}
-
-      - name: Build the overlays
-        run: Scripts/build-swift-overlays.sh .build/perry-swift-runtime-${{ matrix.arch }} ${{ matrix.arch }}
+          tar -xzf perry-swift-overlays.tar.gz -C .build/perry-swift-runtime-${{ matrix.arch }}
 
       - name: Check the runtime's provenance
         run: Scripts/check-runtime-provenance.sh .build/perry-swift-runtime-${{ matrix.arch }}
-
-      - name: Check the runtime's instructions
-        if: matrix.arch == 'arm64'
-        run: Scripts/check-armv8.sh .build/perry-swift-runtime-${{ matrix.arch }}
 
       # One directory at the top, which Buildroot's extraction strips.
       - name: Pack the runtime
@@ -217,7 +258,7 @@ jobs:
         run: |
           set -eu
           tar -czf "$ASSET" -C .build perry-swift-runtime-${{ matrix.arch }}
-          shasum -a 256 "$ASSET" > "$ASSET.sha256"
+          sha256sum "$ASSET" > "$ASSET.sha256"
           du -sh .build/perry-swift-runtime-${{ matrix.arch }} "$ASSET"
 
       - name: Upload the runtime
@@ -231,7 +272,7 @@ jobs:
 
   publish:
     name: Publish ${{ matrix.arch }} to perry-darwin-latest
-    needs: [resolve, overlays]
+    needs: [resolve, package]
     strategy:
       fail-fast: false
       max-parallel: 1
