@@ -32,10 +32,14 @@ to shrink Macintosh HD to 40 GiB and create a 128 MiB HFS+ boot volume
 (`SwiftBoot`) and a root volume (`SwiftRoot`) using the remaining space.
 Disk Utility formats the root volume as HFS+ as a placeholder for EROFS.
 
-Swift Linux mounts a preformatted ext4 volume labeled `swift-data` at
-`/data` when one is available. With the default internal layout, `/data`
-uses RAM, so changes there are lost on reboot. Persistent storage requires
-a separate ext4 volume.
+Swift Linux mounts a non-journaled HFS+ volume named `swift-data` at
+`/data` when one is available. Make it case-sensitive: `/data` holds the
+home directory and `/tmp`, where Linux software expects letter case to
+matter. In Leopard's Disk Utility or `diskutil` that is the format
+"Case-sensitive HFS+" (not a "Journaled" one, which Linux only mounts
+read-only), and on Linux `mkfs.hfsplus -s -v swift-data /dev/sdXN`. With the
+default internal layout, which has no such volume, `/data` uses RAM, so
+changes there are lost on reboot.
 
 Verify the resulting partition numbers with `diskutil list`. Installing
 Swift Linux requires writing the EROFS image to the root partition and
