@@ -45,3 +45,6 @@ CONFIG_VIRTIO_NET=y
 CONFIG_VIRTIO_INPUT=y
 
 CONFIG_BINFMT_MISC=y
+# The data partition is HFS+ (see S15data), mounted at boot with no initramfs.
+CONFIG_HFSPLUS_FS=y
+CONFIG_NLS_UTF8=y
