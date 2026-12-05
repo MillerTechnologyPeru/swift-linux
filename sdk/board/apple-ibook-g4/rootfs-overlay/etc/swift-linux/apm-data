@@ -1,1 +1,1 @@
-# Mount a preformatted ext4 volume labeled swift-data, or use tmpfs.
+# Mount a preformatted non-journaled HFS+ volume named swift-data, or use tmpfs.
