@@ -65,6 +65,14 @@ wait_for_dev() {
 	[ -b "$1" ]
 }
 
+# check_hfsplus: the PowerPC Macs keep /data on non-journaled HFS+, which the
+# kernel mounts read-only unless it was cleanly unmounted or has since been
+# checked. The preen pass returns at once for a clean volume.
+check_hfsplus() {
+	command -v fsck.hfsplus >/dev/null 2>&1 || return 0
+	fsck.hfsplus -p "$1" >/dev/null 2>&1 || fsck.hfsplus -y "$1" >/dev/null 2>&1 || true
+}
+
 mount_gpt_data() {
 	# ESP: holds GRUB and the grubenv that RAUC updates for A/B.
 	if wait_for_dev "${BOOT_DEV}"; then
@@ -83,7 +91,8 @@ mount_gpt_data() {
 	# pick a default, not to be the only place this is decided - the
 	# installer offers the same choice explicitly, see system-install
 	# --fs). Override by dropping a board overlay file at
-	# /etc/swift-linux/data-filesystem containing "ext4" or "f2fs".
+	# /etc/swift-linux/data-filesystem containing "ext4", "f2fs" or
+	# "hfsplus" (case-sensitive and without a journal, for the Macs).
 	DATA_FS=ext4
 	[ -f /etc/swift-linux/data-filesystem ] && \
 		DATA_FS="$(cat /etc/swift-linux/data-filesystem)"
@@ -121,6 +130,12 @@ mount_gpt_data() {
 	if [ -z "${existing_fs}" ]; then
 		printf 'Formatting data partition (%s): ' "${DATA_FS}"
 		case "${DATA_FS}" in
+			hfsplus)
+				# The repair pass sets a catalog flag mkfs leaves out.
+				mkfs.hfsplus -s -v data "${DATA_DEV}" < /dev/null >/dev/null && \
+					fsck.hfsplus -y "${DATA_DEV}" < /dev/null >/dev/null 2>&1 && \
+					echo OK || { echo FAIL; return 1; }
+				;;
 			f2fs)
 				mkfs.f2fs -q -f -l data "${DATA_DEV}" < /dev/null && echo OK || { echo FAIL; return 1; }
 				;;
@@ -136,6 +151,10 @@ mount_gpt_data() {
 		# formatted by the installer with the other choice. Already read
 		# above, where it decided whether to format at all.
 		case "${existing_fs}" in
+			hfsplus)
+				# Nothing on Linux grows HFS+.
+				check_hfsplus "${DATA_DEV}"
+				;;
 			f2fs)
 				command -v resize.f2fs >/dev/null 2>&1 && \
 					resize.f2fs "${DATA_DEV}" >/dev/null 2>&1 || true
@@ -155,9 +174,15 @@ mount_gpt_data() {
 mount_apm_data() {
 	apm_data_dev="$(blkid -L swift-data 2>/dev/null)"
 	if [ -b "${apm_data_dev}" ] &&
-	   [ "$(blkid -o value -s TYPE "${apm_data_dev}" 2>/dev/null)" = ext4 ] &&
-	   mount -t ext4 "${apm_data_dev}" "${DATA}"; then
-		return 0
+	   [ "$(blkid -o value -s TYPE "${apm_data_dev}" 2>/dev/null)" = hfsplus ]; then
+		check_hfsplus "${apm_data_dev}"
+		if mount -t hfsplus -o noatime "${apm_data_dev}" "${DATA}"; then
+			# A journaled volume, or one still unclean, mounts
+			# read-only: no use as /data.
+			[ "$(awk -v m="${DATA}" '$2 == m { split($4, o, ","); print o[1] }' /proc/mounts)" = ro ] || return 0
+			echo "swift-data mounted read-only (journaled?)"
+			umount "${DATA}"
+		fi
 	fi
 
 	echo "No usable swift-data volume; mounting temporary /data in RAM"
