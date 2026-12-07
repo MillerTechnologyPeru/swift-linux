@@ -68,8 +68,19 @@ Not done:
 - **Wi-Fi binary.** The NVRAM file is installed; I did not find
   `brcmfmac4356-pcie.bin` in the firmware tarball under that name, so the
   Wi-Fi may still need a firmware file placed by hand.
-- **Rotation.** The Pocket's panel is portrait. The text console needs
-  `fbcon=rotate:1` on the kernel command line, and the graphical session an
-  output transform; neither is set in the generic image.
+- **Rotation of the text console** past what the kernel does itself: the
+  console follows the panel quirk automatically (`fbcon` rotation is on).
 - Not tested on either device.
+
+### Rotation
+
+The kernel rotates the text console for these panels by itself (it matches the
+GPD Pocket, Pocket 2, Win and Win 2 by DMI name). The Sway session does not
+read that, so `session.d/30-rotate.sh` copies the console's rotation
+(`/sys/class/graphics/fbcon/rotate`) onto the built-in output (the first
+connected eDP or DSI connector) before EmulationStation starts, and games the
+frontend launches inherit it. An upright panel is left alone. To force a
+value, put `auto`, `0`, `90`, `180` or `270` in
+`~/.config/swift-linux/display-rotation`. There is no entry for it in
+EmulationStation's own menu yet.
 
