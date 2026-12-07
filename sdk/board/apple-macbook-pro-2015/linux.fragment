@@ -1,0 +1,20 @@
+# Apple MacBook Pro 2015 kernel options, on top of the generic x86_64 set.
+
+# Keyboard and trackpad. On these models the controller is wired over USB
+# (the SPI wiring, and applespi, start with the 2016 models): hid-apple gives
+# the keyboard its Fn-key and layout handling, bcm5974 the multitouch
+# trackpad. Built in, so the keyboard works before any module loads.
+CONFIG_HID_APPLE=y
+CONFIG_MOUSE_BCM5974=y
+
+# Wi-Fi: BCM43602 on PCIe. The generic fragment builds brcmfmac for SDIO only.
+CONFIG_BRCMFMAC=m
+CONFIG_BRCMFMAC_PCIE=y
+
+# Sound: Cirrus Logic CS4208 HD-audio codec (the cs420x driver).
+CONFIG_SND_HDA_CODEC_CS420X=m
+
+# Sensors and fans (applesmc), and the 15-inch's GPU switch and backlight
+# (apple-gmux).
+CONFIG_SENSORS_APPLESMC=y
+CONFIG_APPLE_GMUX=y
