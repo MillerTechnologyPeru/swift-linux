@@ -27,12 +27,20 @@ exec /usr/bin/pipewire-pulse
 exec sh -c 'if command -v emulationstation >/dev/null 2>&1; then exec emulationstation-session; else exec foot; fi'
 for_window [app_id="emulationstation"] fullscreen enable
 
-# One fullscreen window at a time, as on a console: the games and apps the
-# frontend starts open fullscreen too, native Wayland ones and XWayland ones
-# (which carry no app_id) alike. The terminal stays a normal window.
-for_window [app_id=".*"] fullscreen enable
-for_window [class=".*"] fullscreen enable
-for_window [app_id="foot"] fullscreen disable
+# A kiosk, not a desktop: no window borders. The frontend is fullscreened above;
+# games and apps ask for fullscreen themselves.
+default_border none
+
+# Latency for games: allow tearing on every output (it only takes effect for a
+# fullscreen window whose client asks for it, so the frontend is unaffected)
+# and never delay a frame for the compositor's own render deadline.
+output * allow_tearing yes
+output * max_render_time off
+
+# Sway starts swaybg for the background, about 5 MB of RAM for a window that
+# is always covered by a fullscreen one. A command that does not exist keeps
+# it from running.
+swaybg_command -
 
 # Hide the pointer a second after it last moved: a handheld is driven by its
 # buttons, and a cursor left in the middle of a game is only in the way.
