@@ -169,3 +169,9 @@ CONFIG_EFI_MIXED=y
 # events) and the Goodix I2C touchscreen the GPD Pocket and Win carry.
 CONFIG_PINCTRL_CHERRYVIEW=y
 CONFIG_TOUCHSCREEN_GOODIX=m
+
+# The text console follows the panel's orientation (a rotated panel such as
+# the GPD Pocket's), which is also what the Sway session reads to rotate
+# EmulationStation (rootfs-overlay/etc/emulationstation/session.d/30-rotate.sh).
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_FRAMEBUFFER_CONSOLE_ROTATION=y
