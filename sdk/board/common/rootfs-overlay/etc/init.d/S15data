@@ -173,16 +173,23 @@ mount_gpt_data() {
 
 mount_apm_data() {
 	apm_data_dev="$(blkid -L swift-data 2>/dev/null)"
-	if [ -b "${apm_data_dev}" ] &&
-	   [ "$(blkid -o value -s TYPE "${apm_data_dev}" 2>/dev/null)" = hfsplus ]; then
-		check_hfsplus "${apm_data_dev}"
-		if mount -t hfsplus -o noatime "${apm_data_dev}" "${DATA}"; then
-			# A journaled volume, or one still unclean, mounts
-			# read-only: no use as /data.
-			[ "$(awk -v m="${DATA}" '$2 == m { split($4, o, ","); print o[1] }' /proc/mounts)" = ro ] || return 0
-			echo "swift-data mounted read-only (journaled?)"
-			umount "${DATA}"
-		fi
+	if [ -b "${apm_data_dev}" ]; then
+		case "$(blkid -o value -s TYPE "${apm_data_dev}" 2>/dev/null)" in
+			ext4)
+				e2fsck -p "${apm_data_dev}" >/dev/null 2>&1 || true
+				mount -t ext4 -o noatime "${apm_data_dev}" "${DATA}" && return 0
+				;;
+			hfsplus)
+				check_hfsplus "${apm_data_dev}"
+				if mount -t hfsplus -o noatime "${apm_data_dev}" "${DATA}"; then
+					# A journaled volume, or one still unclean, mounts
+					# read-only: no use as /data.
+					[ "$(awk -v m="${DATA}" '$2 == m { split($4, o, ","); print o[1] }' /proc/mounts)" = ro ] || return 0
+					echo "swift-data mounted read-only (journaled?)"
+					umount "${DATA}"
+				fi
+				;;
+		esac
 	fi
 
 	echo "No usable swift-data volume; mounting temporary /data in RAM"
