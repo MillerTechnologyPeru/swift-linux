@@ -158,3 +158,14 @@ CONFIG_MOUSE_BCM5974=y
 CONFIG_SENSORS_APPLESMC=y
 CONFIG_APPLE_GMUX=y
 CONFIG_SND_HDA_CODEC_CS420X=m
+
+# 32-bit UEFI firmware on a 64-bit CPU: many Cherry Trail and Bay Trail
+# devices (the GPD Pocket and Win among them) and the 2006-2008 Intel Macs
+# ship it. Mixed mode lets the 32-bit GRUB (bootia32.efi, board.config) start
+# this 64-bit kernel.
+CONFIG_EFI_MIXED=y
+
+# Atom-era handhelds: the Cherry Trail pin controller (buttons, ACPI GPIO
+# events) and the Goodix I2C touchscreen the GPD Pocket and Win carry.
+CONFIG_PINCTRL_CHERRYVIEW=y
+CONFIG_TOUCHSCREEN_GOODIX=m
