@@ -44,3 +44,32 @@ Broadcom (`bcm43xxx`) and Intel (iwlmvm: 3160 and 7000 series through Wi-Fi 6E
 and 7) firmware, plus the Radeon microcode, are in the image. Intel's sets are
 about 170 MB before compression. Older Intel cards that need the `iwldvm`
 driver (the 5000 and 6000 series) are not built.
+
+## GPD Pocket and GPD Win (first generation)
+
+Atom x7-Z8750 (Pocket) and Z8700 (Win) Cherry Trail handhelds. Reports from
+users of these devices say they ship 32-bit UEFI firmware on a 64-bit CPU
+(not checked here), which ignores `bootx64.efi`. So the ESP also carries a
+32-bit GRUB (`EFI/BOOT/bootia32.efi`, from `BR2_TARGET_GRUB2_I386_EFI`), and
+the kernel has `CONFIG_EFI_MIXED` so that it can start the 64-bit kernel.
+The same applies to 2006 to 2008 Intel Macs.
+
+Also added for them: the Cherry Trail pin controller, the Goodix touchscreen
+driver, and the Broadcom `bcm43xx` firmware set, which includes the GPD's
+BCM4356 NVRAM file (`brcmfmac4356-pcie.gpd-win-pocket.txt`).
+
+Not done:
+
+- **Audio.** The codec is a Realtek ALC5645 behind the Cherry Trail SST DSP.
+  The kernel needs `SND_SOC_INTEL_CHT_BSW_RT5645_MACH`, and the DSP firmware
+  `intel/fw_sst_22a8.bin`, which is in linux-firmware but which Buildroot's
+  `INTEL_SST_DSP` option does not install (it installs only the Bay Trail
+  `fw_sst_0f28`).
+- **Wi-Fi binary.** The NVRAM file is installed; I did not find
+  `brcmfmac4356-pcie.bin` in the firmware tarball under that name, so the
+  Wi-Fi may still need a firmware file placed by hand.
+- **Rotation.** The Pocket's panel is portrait. The text console needs
+  `fbcon=rotate:1` on the kernel command line, and the graphical session an
+  output transform; neither is set in the generic image.
+- Not tested on either device.
+
