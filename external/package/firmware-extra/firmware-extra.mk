@@ -44,6 +44,13 @@ ifeq ($(BR2_PACKAGE_FIRMWARE_EXTRA_AVS),y)
 FIRMWARE_EXTRA_FILES += intel/avs
 endif
 
+ifeq ($(BR2_PACKAGE_FIRMWARE_EXTRA_INTEL_SST),y)
+FIRMWARE_EXTRA_FILES += \
+	intel/fw_sst_22a8.bin \
+	intel/fw_sst_0f28.bin \
+	intel/fw_sst_0f28.bin-48kHz_i2s_master
+endif
+
 # cp --parents keeps each file's path under /lib/firmware, whether the
 # entry is a single blob or a whole directory.
 define FIRMWARE_EXTRA_INSTALL_TARGET_CMDS

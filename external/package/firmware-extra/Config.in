@@ -46,4 +46,12 @@ config BR2_PACKAGE_FIRMWARE_EXTRA_AVS
 	  DSP firmware for Intel's AVS audio path on Skylake-through-
 	  Raptor Lake laptops and handhelds.
 
+config BR2_PACKAGE_FIRMWARE_EXTRA_INTEL_SST
+	bool "Intel Atom audio DSP (Cherry Trail, Bay Trail)"
+	help
+	  SST DSP firmware for the audio of Intel Atom Cherry Trail
+	  (fw_sst_22a8) and Bay Trail (fw_sst_0f28) devices, such as
+	  the GPD Pocket and Win. Buildroot's linux-firmware option for
+	  this installs only the Bay Trail blob.
+
 endif
