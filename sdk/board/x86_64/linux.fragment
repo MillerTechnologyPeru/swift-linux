@@ -213,3 +213,17 @@ CONFIG_MMC_SDHCI_ACPI=y
 CONFIG_RTW88_8821CE=m
 CONFIG_RTW88_8822CE=m
 
+# Game controllers: /dev/input/js* (retro-launch reads the js nodes to pick
+# RetroArch's autoconfig), the DualSense, and the userspace HID that BlueZ
+# uses for Bluetooth pads. Force feedback for the Xbox and PlayStation pads.
+CONFIG_INPUT_JOYDEV=y
+CONFIG_INPUT_FF_MEMLESS=y
+CONFIG_LEDS_CLASS_MULTICOLOR=y
+CONFIG_HID_PLAYSTATION=m
+CONFIG_PLAYSTATION_FF=y
+CONFIG_SONY_FF=y
+CONFIG_NINTENDO_FF=y
+CONFIG_JOYSTICK_XPAD_FF=y
+CONFIG_JOYSTICK_XPAD_LEDS=y
+CONFIG_UHID=y
+
