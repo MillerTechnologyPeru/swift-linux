@@ -27,6 +27,17 @@ exec /usr/bin/pipewire-pulse
 exec sh -c 'if command -v emulationstation >/dev/null 2>&1; then exec emulationstation-session; else exec foot; fi'
 for_window [app_id="emulationstation"] fullscreen enable
 
+# One fullscreen window at a time, as on a console: the games and apps the
+# frontend starts open fullscreen too, native Wayland ones and XWayland ones
+# (which carry no app_id) alike. The terminal stays a normal window.
+for_window [app_id=".*"] fullscreen enable
+for_window [class=".*"] fullscreen enable
+for_window [app_id="foot"] fullscreen disable
+
+# Hide the pointer a second after it last moved: a handheld is driven by its
+# buttons, and a cursor left in the middle of a game is only in the way.
+seat * hide_cursor 1000
+
 ### Key bindings
 bindsym $mod+Return exec $term
 bindsym $mod+q kill
