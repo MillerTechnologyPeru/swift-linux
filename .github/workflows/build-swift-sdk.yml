@@ -51,10 +51,8 @@ concurrency:
   # starting, on the same commit, discarding five arches of progress to
   # rebuild exactly the same thing.
   #
-  # These jobs run on GitHub-hosted runners, so two runs of the same ref never
-  # share a tree: /mnt is local to each ephemeral runner. Overlapping runs
-  # cost machine time and nothing else, while a cancellation costs an hour or
-  # more of work.
+  # The trees persist on the runner, so a cancellation costs an hour or more
+  # of work and the next run would rebuild what the cancelled one had done.
   cancel-in-progress: false
 
 env:
@@ -69,8 +67,11 @@ jobs:
       fail-fast: false
       matrix:
         arch: [x86_64, arm64, armv7, i386, ppc]
-    runs-on: ubuntu-latest
-    timeout-minutes: 350
+    runs-on: [self-hosted, Linux, X64]
+    # Generous, not calibrated: the persistent trees mean a repeat run compiles
+    # only what changed, and the timeout exists so a wedged build eventually
+    # releases the one runner rather than blocking every other workflow.
+    timeout-minutes: 1440
     # Plain base image; the toolchain comes from br-seed, not a per-arch tag.
     # /mnt is bind-mounted so the tree and ccache outlive the container, and
     # the per-profile host dir is mounted at the exact path the packaged
@@ -107,10 +108,6 @@ jobs:
           profile: app-sdk
           ccache-dir: /mnt/br/ccache/${{ matrix.arch }}
           ccache-max-size: ${{ env.CCACHE_MAX_SIZE }}
-          # GitHub-hosted runners have ~70G on /mnt, not the terabyte the
-          # self-hosted box has, and the seeded tree already occupies a chunk
-          # of it. The default 50G guard would abort a job that has ample room.
-          min-free-gb: '20'
 
       # The seed ships host packages as stamps without sources, which the Swift
       # packages cannot live with: they read host-swift's build directory and
