@@ -60,11 +60,12 @@ BCM4356 NVRAM file (`brcmfmac4356-pcie.gpd-win-pocket.txt`).
 
 Not done:
 
-- **Audio.** The codec is a Realtek ALC5645 behind the Cherry Trail SST DSP.
-  The kernel needs `SND_SOC_INTEL_CHT_BSW_RT5645_MACH`, and the DSP firmware
-  `intel/fw_sst_22a8.bin`, which is in linux-firmware but which Buildroot's
-  `INTEL_SST_DSP` option does not install (it installs only the Bay Trail
-  `fw_sst_0f28`).
+- **Audio** is configured but unverified: the Cherry Trail SST DSP and the
+  RT5645, RT5672 and RT5640 machine drivers are built as modules, and the
+  `firmware-extra` INTEL_SST group installs `intel/fw_sst_22a8.bin` (Buildroot's
+  own option installs only the Bay Trail blob). The Pocket and Win may also
+  need an ALSA UCM profile for the `cht-bsw-rt5645` card to unmute the
+  speakers; none is shipped for it.
 - **Wi-Fi binary.** The NVRAM file is installed; I did not find
   `brcmfmac4356-pcie.bin` in the firmware tarball under that name, so the
   Wi-Fi may still need a firmware file placed by hand.
