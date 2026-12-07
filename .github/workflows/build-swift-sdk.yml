@@ -12,10 +12,12 @@ name: Build Swift SDK
 # id and a token for no benefit.
 #
 # Every architecture's SDK comes from the app-sdk profile (Swift plus the full
-# applibs graphics/app stack), so all four bundles carry the same libraries
+# applibs graphics/app stack), so all five bundles carry the same libraries
 # and headers - libGL/EGL/GLES, SDL, wayland, X11, cairo, ALSA - rather than
 # arm64/x86_64 shipping only what the image profile happened to build. armv7
-# and i386 have no bootable image target and exist only here.
+# and i386 have no bootable image target and exist only here. ppc (32-bit
+# big-endian PowerPC, -mcpu=7400) is the fifth: its sysroot is what a Swift
+# program for the iBook G4 and the QEMU mac99 board links against.
 #
 # Each arch starts by seeding its output tree from the toolchain-latest
 # release that build-toolchain.yml publishes (br-seed), so only the app-sdk
@@ -25,12 +27,12 @@ name: Build Swift SDK
 # baked into the packaged toolchain - see docs/build.md.
 #
 # Runs on the self-hosted x86 runner (see docs/build.md), which is a single
-# machine: the four app-sdk jobs execute one after another rather than in
+# machine: the five app-sdk jobs execute one after another rather than in
 # parallel. The ccache lives on that machine's own disk at
 # /mnt/br/ccache/<arch> - the same directory the toolchain and image workflows
 # use - so it survives between runs and there is nothing to upload or restore.
 
-# Four Buildroot trees, so hours per run: nightly, plus on demand from the
+# Five Buildroot trees, so hours per run: nightly, plus on demand from the
 # Actions tab ("gh workflow run build-swift-sdk.yml"). Scheduled two hours
 # before the image build so the two heavy workflows do not contend for
 # runners and both results are waiting in the morning.
@@ -46,7 +48,7 @@ concurrency:
   # Not cancel-in-progress, for the same reason as build-toolchain.yml: the
   # daily 05:00 UTC schedule and a workflow_dispatch share this group, so the
   # schedule killed a dispatched run forty minutes in - seven seconds after
-  # starting, on the same commit, discarding four arches of progress to
+  # starting, on the same commit, discarding five arches of progress to
   # rebuild exactly the same thing.
   #
   # These jobs run on GitHub-hosted runners, so two runs of the same ref never
@@ -66,7 +68,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x86_64, arm64, armv7, i386]
+        arch: [x86_64, arm64, armv7, i386, ppc]
     runs-on: ubuntu-latest
     timeout-minutes: 350
     # Plain base image; the toolchain comes from br-seed, not a per-arch tag.
@@ -243,7 +245,7 @@ jobs:
           gh release view swift-sdk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
             gh release create swift-sdk-latest --repo "$GITHUB_REPOSITORY" \
               --title "Swift SDK (rolling)" \
-              --notes "Rolling all-architecture Swift SDK built by build-swift-sdk.yml, covering aarch64, x86_64, armv7 and i686. Assets are split tar.gz parts:
+              --notes "Rolling all-architecture Swift SDK built by build-swift-sdk.yml, covering aarch64, x86_64, armv7, i686 and powerpc. Assets are split tar.gz parts:
 
               cat swift-linux-swift-sdk.tar.gz.part* | tar xzf -
               swift sdk install swift-linux.artifactbundle" \
