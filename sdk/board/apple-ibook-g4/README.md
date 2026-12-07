@@ -32,14 +32,17 @@ to shrink Macintosh HD to 40 GiB and create a 128 MiB HFS+ boot volume
 (`SwiftBoot`) and a root volume (`SwiftRoot`) using the remaining space.
 Disk Utility formats the root volume as HFS+ as a placeholder for EROFS.
 
-Swift Linux mounts a non-journaled HFS+ volume named `swift-data` at
-`/data` when one is available. Make it case-sensitive: `/data` holds the
-home directory and `/tmp`, where Linux software expects letter case to
-matter. In Leopard's Disk Utility or `diskutil` that is the format
-"Case-sensitive HFS+" (not a "Journaled" one, which Linux only mounts
-read-only), and on Linux `mkfs.hfsplus -s -v swift-data /dev/sdXN`. With the
-default internal layout, which has no such volume, `/data` uses RAM, so
-changes there are lost on reboot.
+Swift Linux mounts a volume labelled `swift-data` at `/data` when one is
+available: ext4, or non-journaled HFS+. Use ext4 (`mkfs.ext4 -L swift-data
+/dev/sdXN` on Linux): the 32-bit PowerPC kernel's HFS+ driver crashes in
+`hfsplus_bnode_move` (a `kunmap_local` warning) on the first write and then
+corrupts the catalog, and Mac OS X cannot read ext4 and offers to initialise
+it, which must be declined. HFS+ remains supported for a kernel that fixes
+the driver: make it case-sensitive, because `/data` holds the home directory
+and `/tmp`, where Linux software expects letter case to matter ("Case-sensitive
+HFS+" in Disk Utility, or `mkfs.hfsplus -s -v swift-data /dev/sdXN`; a
+"Journaled" volume mounts read-only). With the default internal layout, which
+has no such volume, `/data` uses RAM, so changes there are lost on reboot.
 
 Verify the resulting partition numbers with `diskutil list`. Installing
 Swift Linux requires writing the EROFS image to the root partition and
