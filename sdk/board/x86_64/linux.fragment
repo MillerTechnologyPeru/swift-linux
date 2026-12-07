@@ -102,6 +102,8 @@ CONFIG_ATH11K_PCI=m
 CONFIG_RTW88_8822BE=m
 CONFIG_RTW89_8852AE=m
 CONFIG_BRCMFMAC=m
+# PCIe cards (the BCM43602 in 2015 Macs); the option above alone is SDIO only.
+CONFIG_BRCMFMAC_PCIE=y
 CONFIG_BT_HCIBTUSB=m
 
 # Audio: HD-audio codecs plus the SOF path modern laptops use. The
@@ -146,3 +148,13 @@ CONFIG_X86_INTEL_PSTATE=y
 CONFIG_X86_AMD_PSTATE=y
 CONFIG_AMD_PMC=m
 CONFIG_MICROCODE=y
+
+# Intel Macs: the USB keyboard and multitouch trackpad, the SMC's fans and
+# sensors, the dual-GPU switch and backlight, and the Cirrus HD-audio codec.
+# Each probes only on the hardware it drives (Apple DMI or ACPI ids), so they
+# cost the other PCs nothing but a few KiB.
+CONFIG_HID_APPLE=y
+CONFIG_MOUSE_BCM5974=y
+CONFIG_SENSORS_APPLESMC=y
+CONFIG_APPLE_GMUX=y
+CONFIG_SND_HDA_CODEC_CS420X=m
