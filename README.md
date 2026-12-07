@@ -191,7 +191,7 @@ Three workflows, split so each red mark means one thing:
   companions, plus a fast defconfig-generation check; nightly and on demand
   (a full Buildroot build takes hours, so it does not run per push).
 - `build-swift-sdk.yml` — a Swift SDK artifactbundle per architecture
-  (x86_64, arm64, armv7, i386) from the app-sdk profile, merged into the
+  (x86_64, arm64, armv7, i386, ppc) from the app-sdk profile, merged into the
   combined all-architecture bundle, nightly.
 - `build-toolchain.yml` — the cross toolchain and expensive host tools from
   source, weekly, published to the `toolchain-latest` release as the seed the
