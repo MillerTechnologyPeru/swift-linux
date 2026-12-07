@@ -205,3 +205,11 @@ CONFIG_IDEAPAD_LAPTOP=m
 CONFIG_INTEL_HID_EVENT=m
 CONFIG_INTEL_VBTN=m
 
+# Gemini Lake Celerons (IdeaPad 1 with an N4020): the pin controller, the eMMC
+# controller's ACPI binding (the PCI one is already on), and the Realtek
+# 8821CE/8822CE Wi-Fi these laptops often carry in place of an Intel card.
+CONFIG_PINCTRL_GEMINILAKE=y
+CONFIG_MMC_SDHCI_ACPI=y
+CONFIG_RTW88_8821CE=m
+CONFIG_RTW88_8822CE=m
+
