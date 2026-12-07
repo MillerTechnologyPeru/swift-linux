@@ -51,19 +51,23 @@ fi
 # Start, leaving RetroArch's own hotkey settings in place.
 autoconfig_dir=/usr/share/libretro/autoconfig
 
-# The name of player 1's controller: the first joystick device.
-first_joystick() {
-	for js in /sys/class/input/js*; do
+# The autoconfig file of player 1's controller: the first joystick, in device
+# order, that has one. On the handhelds the physical sticks and buttons
+# (adc-joystick, gpio-keys-control) are joystick devices too and come before
+# InputPlumber's DualSense, but have no autoconfig of their own, so the first
+# joystick outright would leave the hotkeys unbound.
+first_autoconfig() {
+	for js in $(ls -d /sys/class/input/js* 2>/dev/null | sort -V); do
 		[ -e "${js}/device/name" ] || continue
-		printf '%s %s\n' "${js##*js}" "$(cat "${js}/device/name")"
-	done | sort -n | head -1 | cut -d' ' -f2-
+		name=$(cat "${js}/device/name")
+		cfg=$(grep -rlxF "input_device = \"${name}\"" "${autoconfig_dir}" 2>/dev/null | head -1)
+		[ -z "${cfg}" ] || { printf '%s\n' "${cfg}"; return 0; }
+	done
+	return 1
 }
 
 hotkeys() {
-	name=$(first_joystick)
-	[ -n "${name}" ] || return 0
-	cfg=$(grep -rlxF "input_device = \"${name}\"" "${autoconfig_dir}" 2>/dev/null | head -1)
-	[ -n "${cfg}" ] || return 0
+	cfg=$(first_autoconfig) || return 0
 	bind() { sed -n "s/^input_$1 *= *\"\([^\"]*\)\".*/\1/p" "${cfg}" | head -1; }
 	select=$(bind select_btn)
 	start=$(bind start_btn)
