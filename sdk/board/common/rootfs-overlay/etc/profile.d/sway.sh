@@ -3,7 +3,8 @@
 # get a normal shell. The session type follows what the image ships:
 # GNOME (frontend/gnome.config) installs gnome-session, XFCE installs
 # startxfce4, the JWM frontend installs jwm, the wlmaker frontend installs
-# wlmaker, and the banana frontend banana-ui-session. Other images use Sway.
+# wlmaker, the Cacao frontend installs cacao-session, and the banana frontend
+# banana-ui-session. Other images use Sway.
 #
 # SESSION_LAUNCHED guards against re-entry, which is not hypothetical:
 # GNOME's own /usr/bin/gnome-session re-executes itself through a login
@@ -22,10 +23,12 @@
 # The variable is exported, so it survives the exec into the login shell and
 # the second pass falls through to an ordinary shell. Distributions do not
 # hit this because a display manager starts the session instead of profile.
-# A display manager, where one is installed, starts the session itself and
-# authenticates the user first. Starting a second one from this hook would
-# fight it for the seat, so the hook stands down.
-if [ -x /usr/sbin/gdm ] || [ -f /etc/swift-linux/console-only ]; then
+# A display manager, where one is installed (GDM, or greetd with the Cacao
+# desktop's greeter), starts the session itself and authenticates the user
+# first. Starting a second one from this hook would fight it for the seat, so
+# the hook stands down.
+if [ -x /usr/sbin/gdm ] || [ -x /usr/bin/greetd ] || \
+   [ -f /etc/swift-linux/console-only ]; then
 	return 2>/dev/null || true
 fi
 
@@ -45,6 +48,10 @@ if [ "$(tty)" = "/dev/tty1" ] && [ -z "${WAYLAND_DISPLAY}" ] && \
 	fi
 	if [ -x /usr/bin/wlmaker ]; then
 		exec /usr/bin/wlmaker-session
+	fi
+	# The Cacao desktop, when greetd is not there to start it.
+	if [ -x /usr/bin/cacao-session ]; then
+		exec /usr/bin/cacao-session
 	fi
 	# banana-ui (frontend/banana.config) draws on the panels itself
 	# through KMS, with no compositor.
