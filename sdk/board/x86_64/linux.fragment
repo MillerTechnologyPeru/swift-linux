@@ -175,3 +175,12 @@ CONFIG_TOUCHSCREEN_GOODIX=m
 # EmulationStation (rootfs-overlay/etc/emulationstation/session.d/30-rotate.sh).
 CONFIG_FRAMEBUFFER_CONSOLE=y
 CONFIG_FRAMEBUFFER_CONSOLE_ROTATION=y
+
+# Audio on the Atom handhelds (GPD Pocket and Win): the Cherry Trail / Bay
+# Trail SST DSP, and the machine drivers for the codecs they carry (Realtek
+# ALC5645 on the Pocket and Win, RT5640 and RT5672 on others of the era).
+# The DSP firmware is the firmware-extra INTEL_SST group (board.config).
+CONFIG_SND_SST_ATOM_HIFI2_PLATFORM_ACPI=m
+CONFIG_SND_SOC_INTEL_CHT_BSW_RT5645_MACH=m
+CONFIG_SND_SOC_INTEL_CHT_BSW_RT5672_MACH=m
+CONFIG_SND_SOC_INTEL_BYTCR_RT5640_MACH=m
