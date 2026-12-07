@@ -25,6 +25,7 @@ duplicates the default.
 | `banana.config` | dual-screen handhelds (Anbernic RG DS): BananaOS's banana-ui on both panels through KMS, games through RetroArch's KMS driver | packaged, cross-compiles for arm64; not yet booted |
 | `jwm.config` | lightweight X11 desktop on Cage and rootful Xwayland, with xterm | tty1 autologin |
 | `wlmaker.config` | Window Maker-style Wayland desktop: wlmaker's dock, clip and root menu, with foot | packaged, cross-compiles for 32-bit PowerPC; not yet booted |
+| `cacao.config` | The Cacao desktop: a Swift compositor on wlroots with a menu bar, dock, settings, lock screen and a greetd login screen, drawn with Cacao's SwiftUI (arm64/x86_64, GPU with EGL and GLES) | packaged, kconfig-validated, not yet built or booted |
 | `xfce.config` | desktop use: XFCE on X.org, Greybird theme by default | packaged + kconfig-validated, not yet booted |
 | `xfce-xorg.config` | XFCE on a real X.org server instead of cage and Xwayland, for GPUs with GLX but no GLES 2 (`apple-ibook-g4-r200`) | kconfig-validated, not yet built |
 | `gnome.config` | desktop x86_64/arm64 machines | working: builds, boots to a gdm greeter (no autologin), and logs in to a GL-accelerated GNOME session; `util/boot-verify.sh` checks the whole path |
