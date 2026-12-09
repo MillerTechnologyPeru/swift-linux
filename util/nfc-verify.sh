@@ -31,7 +31,7 @@
 # "nfc-list found no reader" proves, as distinct from the several ways it can
 # fail before getting that far.
 #
-# See sdk/board/common/linux-nfc.fragment for the kernel side and
+# See sdk/board/common/swift-linux.fragment for the kernel side and
 # sdk/defconfig/libs.config for the userland.
 set -eu
 

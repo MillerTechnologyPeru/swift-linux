@@ -1,4 +1,5 @@
-# NFC, for every board. Merged ahead of each board's own fragment.
+# Kernel options for every board: NFC, binfmt_misc and Binder. Merged ahead of
+# each board's own fragment. The NFC part follows.
 #
 # Two userlands reach a tag by different routes, and they want different
 # things from the kernel:
