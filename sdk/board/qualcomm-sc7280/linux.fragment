@@ -1,0 +1,68 @@
+# Kernel options shared by Qualcomm SC7280 (Kodiak) Windows-on-Arm laptops.
+#
+# Not yet merged into a real 7.2 kernel config: a line whose dependencies are
+# unmet is dropped silently by olddefconfig, so this needs that check before
+# it is trusted.
+
+# SoC platform
+CONFIG_ARCH_QCOM=y
+CONFIG_QCOM_SCM=y
+CONFIG_QCOM_SMEM=y
+CONFIG_QCOM_RPMH=y
+CONFIG_QCOM_TSENS=y
+CONFIG_PINCTRL_MSM=y
+CONFIG_PINCTRL_SC7280=y
+CONFIG_SC_GCC_SC7280=y
+CONFIG_SC_GPUCC_SC7280=y
+CONFIG_SC_DISPCC_SC7280=y
+CONFIG_INTERCONNECT_QCOM=y
+CONFIG_INTERCONNECT_QCOM_SC7280=y
+CONFIG_REGULATOR_QCOM_RPMH=y
+CONFIG_ARM_QCOM_CPUFREQ_HW=y
+CONFIG_SPMI_MSM_PMIC_ARB=y
+CONFIG_ARM_SMMU=y
+# Buses: the keyboard and touchpad are I2C-HID, the Bluetooth is on a UART.
+CONFIG_I2C_QCOM_GENI=y
+CONFIG_SPI_QCOM_GENI=y
+CONFIG_SERIAL_QCOM_GENI=y
+CONFIG_I2C_HID_OF=y
+CONFIG_HID_MULTITOUCH=y
+CONFIG_INPUT_EVDEV=y
+# Display (eDP) and GPU
+CONFIG_DRM=y
+CONFIG_DRM_MSM=y
+CONFIG_DRM_MSM_DP=y
+CONFIG_DRM_PANEL_EDP=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FB=y
+# Storage: the laptop's SSD is NVMe over PCIe; the SoC also carries UFS and
+# two SD/eMMC controllers, which other SKUs populate.
+CONFIG_PCI=y
+CONFIG_PCIE_QCOM=y
+CONFIG_PHY_QCOM_QMP=y
+CONFIG_BLK_DEV_NVME=y
+CONFIG_SCSI_UFSHCD=y
+CONFIG_SCSI_UFS_QCOM=y
+CONFIG_MMC=y
+CONFIG_MMC_SDHCI_MSM=y
+CONFIG_EXT4_FS=y
+# USB: two xHCI controllers (one behind a Realtek hub with the camera).
+CONFIG_USB_DWC3=y
+CONFIG_USB_DWC3_QCOM=y
+CONFIG_TYPEC=y
+CONFIG_TYPEC_UCSI=y
+# Wi-Fi and Bluetooth: a FastConnect module, ath12k plus a UART QCA radio.
+CONFIG_WLAN=y
+CONFIG_ATH12K=y
+CONFIG_BT=y
+CONFIG_BT_HCIUART=y
+CONFIG_BT_HCIUART_QCA=y
+CONFIG_BT_QCA=y
+# DSPs: audio and compute subsystems load signed firmware through the PAS
+# remoteproc path; audio itself is deferred.
+CONFIG_REMOTEPROC=y
+CONFIG_QCOM_Q6V5_PAS=y
+CONFIG_QCOM_SYSMON=y
+CONFIG_RPMSG_QCOM_GLINK_SMEM=y
+CONFIG_QCOM_APR=y
+CONFIG_COMPAT=y
