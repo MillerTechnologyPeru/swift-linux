@@ -28,8 +28,9 @@ config BR2_PACKAGE_FIRMWARE_EXTRA_ATH_SOC
 	help
 	  Wifi firmware for the Qualcomm parts Buildroot has no
 	  per-chip options for: WCN3990 (SDM845 phones), QCA6390
-	  (SM8250 handhelds), WCN6750 (SC7180 Chromebooks) and
-	  WCN7850 (wifi 7 modules).
+	  (SM8250 handhelds), WCN6750 (SC7180 Chromebooks), QCC2072
+	  (SC7280 Windows-on-Arm laptops) and WCN7850 (wifi 7
+	  modules).
 
 config BR2_PACKAGE_FIRMWARE_EXTRA_MTK_SCP
 	bool "MediaTek SCP coprocessor"
