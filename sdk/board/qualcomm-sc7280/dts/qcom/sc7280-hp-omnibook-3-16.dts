@@ -40,6 +40,20 @@
  *              which is kodiak uart7, 115200 baud, hardware flow control.
  *              Controller enable on TLMM GPIO 0x55 (85); a second edge-low
  *              GPIO interrupt on pin 0x1f (31) sits on the same UART.
+ *   GPIO pins  ACPI pins below 175 are plain TLMM GPIO numbers: a check is
+ *              that the Bluetooth UART's wake pin 31 is exactly kodiak
+ *              uart7's RX pin (gpio28-31 are its cts/rts/tx/rx). Synaptics
+ *              touchpad variant: slave 0x2c, interrupt GPIO 7 (level-low).
+ *              Other pins seen: 55 (a touchscreen, absent on this SKU),
+ *              104, 83/84/87/2 (audio and camera control).
+ *              Pins of 192 and above are all multiples of 64 (the ELAN
+ *              touchpad 0x200, both PCIe wakes 0x200/0x240, the EC keyboard
+ *              0x1c0): they are not TLMM pins and every one belongs to the
+ *              same GIO0 controller's interrupt list, so they look like
+ *              Windows-only virtual pins for wake sources. Their real
+ *              GPIO numbers cannot be read from the tables; a Linux boot
+ *              of the machine, or the pin-mux state under Windows, is
+ *              needed to find them.
  *   Console    the debug serial port (DBG2) is the QUP UART at 0x994000
  *              (kodiak uart5); the firmware's own console (SPCR) is a
  *              different UART at 0xa90000.
