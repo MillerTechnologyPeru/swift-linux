@@ -33,6 +33,7 @@ FIRMWARE_EXTRA_FILES += \
 	ath10k/WCN3990 \
 	ath11k/QCA6390 \
 	ath11k/WCN6750 \
+	ath12k/QCC2072 \
 	ath12k/WCN7850
 endif
 
