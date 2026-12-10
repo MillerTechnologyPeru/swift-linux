@@ -30,8 +30,16 @@
  *              eight cores with MPIDRs 0x000-0x700 - as in kodiak.dtsi.
  *   PCIe       both controllers are used: ECAM 0x60000000 (kodiak pcie0) and
  *              0x40000000 (pcie1), each with its own SMMU stream ID range
- *              (0x1c00 and 0x1c80). Which one carries the SSD and which the
- *              Wi-Fi is still to read from the DSDT.
+ *              (0x1c00 and 0x1c80). From the DSDT: pcie0 (segment 0)
+ *              carries the Wi-Fi (root port RP1, endpoint EP1) and pcie1
+ *              (segment 1) carries the NVMe SSD (root port RP1, endpoint
+ *              NVME, with StorageD3Enable). Each root port has a wake
+ *              interrupt on an ACPI GPIO pin (0x200 and 0x240) that is not a
+ *              real TLMM pin number; the true wake GPIOs are still to find.
+ *   Bluetooth  QCOM1369 on the UART the DSDT calls UAR8: base 0x99c000,
+ *              which is kodiak uart7, 115200 baud, hardware flow control.
+ *              Controller enable on TLMM GPIO 0x55 (85); a second edge-low
+ *              GPIO interrupt on pin 0x1f (31) sits on the same UART.
  *   Console    the debug serial port (DBG2) is the QUP UART at 0x994000
  *              (kodiak uart5); the firmware's own console (SPCR) is a
  *              different UART at 0xa90000.
