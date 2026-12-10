@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * HP OmniBook 3 Laptop 16-ct0xxx (Qualcomm "Snapdragon C" C1-10-100,
+ * an SC7280 / Kodiak class SoC).
+ *
+ * SKELETON ONLY - it describes the SoC and nothing else, so it is a valid
+ * device tree that boots no peripherals. The machine ships UEFI + ACPI and no
+ * device tree, so every board detail has to come from its ACPI tables; what
+ * has been read out of the DSDT so far is recorded below, and the rest
+ * (memory map and carveouts, regulators, GPIO numbering, display, PCIe
+ * layout) is still to find. Do not treat this as a working board.
+ *
+ * From the DSDT (Windows bus names in brackets):
+ *   Touchpad   I2C-HID, ELAN, slave 0x15, on the first QUP I2C bus
+ *              (kodiak i2c0 @ 0x980000) [I2C1]; a Synaptics variant is wired
+ *              at slave 0x2c. Interrupt is a level-low GPIO; the number is
+ *              encoded in the ACPI GPIO pin space and not decoded yet.
+ *   Keyboard   I2C-HID behind the embedded controller, slave 0x68, on
+ *              kodiak i2c9 @ 0xa84000 [IC10]; edge-low GPIO interrupt, number
+ *              not decoded yet.
+ *   SD         sdhc_2 @ 0x8804000; UFS @ 0x1d84000; both USB controllers
+ *              usb_1 @ 0xa600000 and usb_2 @ 0x8c00000 are present.
+ *   Bluetooth  UART-attached Qualcomm radio, Wi-Fi on PCIe (ath12k, PCI ID
+ *              17cb:1112).
+ *   Battery, lid and AC adapter are standard ACPI devices behind the
+ *   embedded controller, so a device-tree boot has no driver for them.
+ */
+
+/dts-v1/;
+
+#include "kodiak.dtsi"
+
+/ {
+	model = "HP OmniBook 3 Laptop 16-ct0xxx";
+	compatible = "hp,omnibook-3-16-ct", "qcom,sc7280";
+	chassis-type = "laptop";
+
+	chosen {
+	};
+};
