@@ -27,6 +27,11 @@ BOARDS = ROOT / "sdk" / "board"
 
 BOOTFW_BY_FAMILY_PREFIX = [
     ("chromebook-", "depthcharge"),
+    # The SC7280 family here is the Windows-on-Arm laptops, which ship a
+    # UEFI + ACPI firmware and boot the standard EFI payload. Before the
+    # generic qualcomm- rule, which is the Android bootloader chain; a phone
+    # on this SoC would need a family of its own.
+    ("qualcomm-sc7280", "uefi"),
     ("qualcomm-", "abl"),
     ("apple-ibook", "openfirmware"),  # PowerPC Macs, before Apple Silicon
     ("apple-", "uefi"),      # m1n1 + u-boot present a UEFI-ish path
