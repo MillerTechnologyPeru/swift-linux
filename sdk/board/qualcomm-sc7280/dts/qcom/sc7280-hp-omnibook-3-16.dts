@@ -3,12 +3,13 @@
  * HP OmniBook 3 Laptop 16-ct0xxx (Qualcomm "Snapdragon C" C1-10-100,
  * an SC7280 / Kodiak class SoC).
  *
- * SKELETON ONLY - it describes the SoC and nothing else, so it is a valid
- * device tree that boots no peripherals. The machine ships UEFI + ACPI and no
- * device tree, so every board detail has to come from its ACPI tables; what
- * has been read out of the DSDT so far is recorded below, and the rest
- * (memory map and carveouts, regulators, GPIO numbering, display, PCIe
- * layout) is still to find. Do not treat this as a working board.
+ * WORK IN PROGRESS, UNTESTED - it compiles, and enables the peripherals
+ * whose wiring has been decoded (see the end of the file), but it has never
+ * run on the machine. The machine ships UEFI + ACPI and no device tree, so
+ * every board detail has to come from its ACPI tables; what has been read
+ * out of them is recorded below. Still missing: the memory map and
+ * carveouts, regulators, display, the PCIe reset and wake GPIOs, and the
+ * keyboard. Do not treat this as a working board.
  *
  * From the DSDT (Windows bus names in brackets):
  *   Touchpad   I2C-HID, ELAN, slave 0x15, on the first QUP I2C bus
@@ -61,6 +62,9 @@
 
 /dts-v1/;
 
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
 #include "kodiak.dtsi"
 
 / {
@@ -70,4 +74,63 @@
 
 	chosen {
 	};
+};
+
+/*
+ * Peripherals decoded from the ACPI tables so far. Not yet tested on the
+ * machine. Missing on purpose: the regulator trees (the PMICs the board uses
+ * are not read yet, so PHY and endpoint supplies fall back to dummy
+ * regulators), the PCIe reset GPIOs, and every wake source behind the
+ * Windows-only virtual pins described above.
+ */
+
+&qupv3_id_0 {
+	status = "okay";
+};
+
+/* Windows I2C1: the touchpad bus. */
+&i2c0 {
+	clock-frequency = <400000>;
+	status = "okay";
+
+	/*
+	 * Synaptics variant (slave 0x2c, HID descriptor at register 0x20). The
+	 * DSDT also describes an ELAN part at slave 0x15 behind a virtual
+	 * interrupt pin that cannot be written yet; the machine may carry
+	 * either.
+	 */
+	touchpad@2c {
+		compatible = "hid-over-i2c";
+		reg = <0x2c>;
+		hid-descr-addr = <0x20>;
+		interrupts-extended = <&tlmm 7 IRQ_TYPE_LEVEL_LOW>;
+	};
+};
+
+/* Debug serial port (DBG2). */
+&uart5 {
+	status = "okay";
+};
+
+/* Bluetooth UART (Windows UAR8): 115200 baud, hardware flow control. */
+&uart7 {
+	status = "okay";
+};
+
+/* Wi-Fi (Qualcomm QCC2072, ath12k, PCI ID 17cb:1112) on segment 0. */
+&pcie0 {
+	status = "okay";
+};
+
+&pcie0_phy {
+	status = "okay";
+};
+
+/* NVMe SSD on segment 1. */
+&pcie1 {
+	status = "okay";
+};
+
+&pcie1_phy {
+	status = "okay";
 };
