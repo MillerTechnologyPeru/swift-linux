@@ -24,6 +24,17 @@
  *              17cb:1112).
  *   Battery, lid and AC adapter are standard ACPI devices behind the
  *   embedded controller, so a device-tree boot has no driver for them.
+ *
+ * From the other tables (MADT, MCFG, IORT, DBG2, GTDT):
+ *   Interrupts GICv3: distributor 0x17a00000, redistributors 0x17a60000,
+ *              eight cores with MPIDRs 0x000-0x700 - as in kodiak.dtsi.
+ *   PCIe       both controllers are used: ECAM 0x60000000 (kodiak pcie0) and
+ *              0x40000000 (pcie1), each with its own SMMU stream ID range
+ *              (0x1c00 and 0x1c80). Which one carries the SSD and which the
+ *              Wi-Fi is still to read from the DSDT.
+ *   Console    the debug serial port (DBG2) is the QUP UART at 0x994000
+ *              (kodiak uart5); the firmware's own console (SPCR) is a
+ *              different UART at 0xa90000.
  */
 
 /dts-v1/;
