@@ -123,8 +123,10 @@ CONFIG_BINFMT_MISC=y
 # Not NFC either: Android's Binder IPC, for Binder and swift-aidl. The C
 # driver is the one every board's kernel has (the Rust one is
 # ANDROID_BINDER_IPC_RUST, which excludes it and needs a Rust kernel build).
-# It depends on MMU and NET, which every board has. BINDERFS lets a program
-# mount its own binder devices; the three default devices (binder, hwbinder
-# and vndbinder) appear as /dev nodes from ANDROID_BINDER_DEVICES' default.
+# It depends on MMU and NET, which every board has. With BINDERFS the kernel
+# makes no /dev/binder nodes of its own (binder_init() creates
+# ANDROID_BINDER_DEVICES only when BINDERFS is off): a program mounts the
+# binder filesystem and allocates devices through its binder-control node,
+# as Waydroid does on /dev/binderfs.
 CONFIG_ANDROID_BINDER_IPC=y
 CONFIG_ANDROID_BINDERFS=y
