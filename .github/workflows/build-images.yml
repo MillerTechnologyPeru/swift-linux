@@ -38,7 +38,7 @@ on:
         required: false
         default: minimal
         type: choice
-        options: [minimal, emulationstation, banana, gmenu2x, gnome, jwm, phosh, wlmaker, xfce, xfce-xorg, none]
+        options: [minimal, emulationstation, banana, cacao, gmenu2x, gnome, jwm, phosh, wlmaker, xfce, xfce-xorg, none]
       arch:
         description: >
           Architecture to build, for the generic UEFI boards, or ppc for the
