@@ -528,6 +528,25 @@ jobs:
               echo "$pkg is not in this tree's configuration, skipping"
             fi
           done
+          # The seeded host-python3 is the toolchain's, built without the
+          # optional modules this configuration may select, and it stays
+          # stamped built when the options change. build-images.sh repairs
+          # that for the image trees; this job calls make directly, so it
+          # needs the same check. samba4 selects ssl, its wscript imports
+          # it, and the companion stopped at:
+          #
+          #   ModuleNotFoundError: Unsupported platform for standard library module '_ssl'
+          py="$BR_O/host/bin/python3"
+          if [ -x "$py" ]; then
+            for opt in BZIP2:bz2 XZ:lzma CURSES:curses SSL:ssl; do
+              grep -q "^BR2_PACKAGE_HOST_PYTHON3_${opt%%:*}=y" "$BR_O/.config" || continue
+              "$py" -c "import ${opt##*:}" 2>/dev/null && continue
+              echo "host python3 lacks ${opt##*:}, which the configuration selects - rebuilding it"
+              make -C "$BR_B" O="$BR_O" BR2_EXTERNAL="$BR_EXT" \
+                BR2_DL_DIR=/mnt/br/dl host-python3-dirclean >/dev/null
+              break
+            done
+          fi
           FORCE_UNSAFE_CONFIGURE=1 make -C "$BR_B" O="$BR_O" BR2_EXTERNAL="$BR_EXT" \
             BR2_DL_DIR=/mnt/br/dl BR2_CCACHE_DIR="$CCACHE_DIR" -j"$BR_JOBS"
 
