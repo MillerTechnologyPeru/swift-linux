@@ -24,7 +24,14 @@ GDM=/usr/sbin/gdm
 GDM_STATE=/data/lib/gdm
 GDM_LOGDIR=/var/log/gdm
 
-[ ! -f /etc/swift-linux/console-only ] || exit 0
+# Console only: no login screen, so tty1 gets the getty that post-build left
+# out of the runlevel for the greeter's sake.
+if [ -f /etc/swift-linux/console-only ]; then
+	if [ "$1" = start ] && [ -x /etc/init.d/agetty.tty1 ]; then
+		/etc/init.d/agetty.tty1 start >/dev/null 2>&1 || true
+	fi
+	exit 0
+fi
 
 case "$1" in
 	start)
@@ -60,6 +67,11 @@ case "$1" in
 			echo "OK"
 		else
 			echo "FAILED (gdm exited immediately)"
+			# Give tty1 its getty back, or a failed login screen
+			# leaves the machine with no console on it.
+			if [ -x /etc/init.d/agetty.tty1 ]; then
+				/etc/init.d/agetty.tty1 start >/dev/null 2>&1 || true
+			fi
 		fi
 		;;
 	stop)
