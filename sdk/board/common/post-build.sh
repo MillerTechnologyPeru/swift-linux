@@ -108,6 +108,16 @@ if [ -n "${getty_port}" ]; then
 	done
 fi
 
+# With a display manager, its greeter owns tty1 and the getty there must not
+# start. S90greetd and S90gdm stopping it is too early: they run inside
+# sysv-rcs, and OpenRC's agetty is "after *", so the getty starts after them
+# and takes the VT back - the greeter's compositor gets no display, and tty1
+# shows a login prompt over its log. Leave the getty out of the runlevel
+# instead; those scripts start it themselves when the greeter stands down.
+if [ -x "${TARGET_DIR}/usr/bin/greetd" ] || [ -x "${TARGET_DIR}/usr/sbin/gdm" ]; then
+	rm -f "${TARGET_DIR}/etc/runlevels/default/agetty.tty1"
+fi
+
 # OpenRC mounts the unified cgroup2 hierarchy on /sys/fs/cgroup during
 # sysinit, so the cgroupfs service Buildroot installs for non-systemd
 # inits (S30cgroupfs2, from the podman selection) always fails with
