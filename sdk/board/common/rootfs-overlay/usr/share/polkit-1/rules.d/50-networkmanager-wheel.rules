@@ -1,0 +1,17 @@
+/* -*- mode: js; js-indent-level: 4; indent-tabs-mode: nil -*- */
+
+// Let the desktop user manage networking.
+//
+// The images track no login sessions (there is no elogind), so polkit never
+// sees a user as the active local one: NetworkManager's policy falls through
+// to allow_any, which asks for an administrator's password, and with no
+// authentication agent running that is a flat "Not authorized to control
+// networking" - joining a Wi-Fi network from Settings fails. Members of
+// wheel may already run wifictl through sudo without a password; this gives
+// them the same over NetworkManager's D-Bus API.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") == 0 &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
