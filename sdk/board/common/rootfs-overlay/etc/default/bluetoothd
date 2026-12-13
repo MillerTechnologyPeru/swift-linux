@@ -1,0 +1,10 @@
+# Sourced by /etc/init.d/S40bluetoothd.
+#
+# Start bluetoothd with the configuration S16hostname writes at boot: BlueZ's
+# own main.conf with Name set to the computer name. BlueZ has no hostname
+# placeholder, and the root filesystem is read-only, so the file is made in
+# /run. Without it the adapter is "BlueZ 5.87" until a name is set through
+# hostname1, which BlueZ's hostname plugin follows from then on.
+if [ -r /run/bluetooth/main.conf ]; then
+	BLUETOOTHD_ARGS="${BLUETOOTHD_ARGS} -f /run/bluetooth/main.conf"
+fi
