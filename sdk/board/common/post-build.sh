@@ -131,10 +131,11 @@ rm -f "${TARGET_DIR}/etc/init.d/S30cgroupfs2"
 # the seed can actually persist - drop the boot-runlevel copy.
 rm -f "${TARGET_DIR}/etc/runlevels/boot/seedrng"
 
-# Homebrew (brew-setup and its Tools entry) only where it builds packages:
-# arm64 and x86_64.
+# Homebrew (brew-setup, the brew that runs it first, and its Tools entry)
+# only where it builds packages: arm64 and x86_64.
 if ! grep -qE '^BR2_(aarch64|x86_64)=y$' "${BR2_CONFIG}" 2>/dev/null; then
 	rm -f "${TARGET_DIR}/usr/bin/brew-setup" \
+		"${TARGET_DIR}/usr/bin/brew" \
 		"${TARGET_DIR}/usr/share/es-tools/Install Homebrew.sh" \
 		"${TARGET_DIR}/etc/profile.d/brew.sh"
 fi
