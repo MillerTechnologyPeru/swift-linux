@@ -1,0 +1,31 @@
+#!/bin/sh
+# Give a QEMU machine its virtual Wi-Fi radios.
+#
+# The generic x86_64 and arm64 images boot both in QEMU and on real
+# hardware. In QEMU, mac80211_hwsim's two virtual radios are how
+# NetworkManager, wpa_supplicant and the Wi-Fi settings get tested without a
+# real card; on a real machine they are only two phantom "disconnected"
+# devices beside the real one. So the kernel builds it as a module, and it is
+# loaded here only when the machine is QEMU: its DMI vendor (x86_64, and
+# arm64 under UEFI) or the device tree of QEMU's arm64 "virt" board.
+# Runs before NetworkManager (S45) so the radios are there when it starts.
+
+is_qemu() {
+	[ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = QEMU ] && return 0
+	tr '\000' '\n' < /sys/firmware/devicetree/base/compatible 2>/dev/null |
+		grep -qx 'linux,dummy-virt'
+}
+
+case "$1" in
+	start)
+		is_qemu || exit 0
+		printf 'Loading QEMU virtual Wi-Fi: '
+		modprobe -q mac80211_hwsim && echo OK || echo FAIL
+		;;
+	stop)
+		;;
+	*)
+		echo "Usage: $0 {start|stop}"
+		exit 1
+		;;
+esac
