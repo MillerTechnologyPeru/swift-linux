@@ -72,6 +72,16 @@ mkdir -p "${TARGET_DIR}/var/lib/bluetooth" \
 chmod 0700 "${TARGET_DIR}/var/lib/bluetooth" \
            "${TARGET_DIR}/var/lib/NetworkManager"
 
+# Apps installed while the system runs (`linux-app install --system`) go in
+# /var/lib/linux-app, which LinuxAppRuntime's runner searches. The rootfs is
+# read-only, so it links to /data/apps: the folder of apps on the data
+# partition, which S15data creates and fills with shortcuts to the image's
+# own apps in /usr/lib/linux-app.
+if [ ! -L "${TARGET_DIR}/var/lib/linux-app" ]; then
+	rm -rf "${TARGET_DIR}/var/lib/linux-app"
+	ln -s /data/apps "${TARGET_DIR}/var/lib/linux-app"
+fi
+
 # PortMaster moved from the Tools group to the seeded Apps entries (the
 # app managers live together there); the package no longer installs this,
 # but an incremental target/ keeps the old copy.

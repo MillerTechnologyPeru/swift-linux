@@ -118,6 +118,29 @@ FRONTEND=minimal ./build-images.sh x86_64
 
 Details and per-fragment status: [sdk/defconfig/frontend/README.md](sdk/defconfig/frontend/README.md).
 
+## Apps
+
+`/data/apps` is the folder of apps, on the data partition. It's for apps
+installed while the system runs, as well as the image's own:
+
+- **Installed apps:** `linux-app install --system` (LinuxAppRuntime)
+  installs into `/var/lib/linux-app`, which the image links to `/data/apps`
+  because the rootfs is read-only. No root is needed, since the folder belongs
+  to the default user. Their desktop entries and icons are in the hidden
+  `/data/apps/.exports/share`, which `/etc/profile.d/linux-app.sh` adds to
+  `XDG_DATA_DIRS`, ahead of the image's.
+- **The image's own apps** are in `/usr/lib/linux-app`, such as the core apps
+  of the Cacao desktop. At boot, `S15data` puts a shortcut to each one in
+  `/data/apps`, a link named `<id>.app`:
+  - a shortcut the user deletes stays deleted;
+  - an app a newer image adds gets its shortcut on the next boot;
+  - the shortcut of an app the image drops is removed.
+- **Installing over a shortcut** replaces the link with the installed copy,
+  which LinuxAppRuntime's runner then finds first. The image's copy is left
+  alone.
+
+Files lists each bundle by the app's name and starts it when it's opened.
+
 ## Layout
 
 | Path | Description |
