@@ -73,6 +73,10 @@ CONFIG_SATA_AHCI=y
 CONFIG_ATA_PIIX=y
 CONFIG_USB_STORAGE=y
 CONFIG_MMC=y
+# The SDHCI core: the PCI and ACPI host drivers (eMMC and SD slots) depend
+# on it, and without it Kconfig drops both, leaving an eMMC-only laptop
+# with no internal disk.
+CONFIG_MMC_SDHCI=y
 CONFIG_MMC_SDHCI_PCI=y
 # Realtek card readers (the IdeaPad 1's RTS522A): the reader's core
 # driver, which the MMC one depends on.
