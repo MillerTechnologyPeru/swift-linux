@@ -1,0 +1,77 @@
+#!/bin/sh
+# The computer's name, for frontends that cannot speak D-Bus themselves
+# (EmulationStation's Network Settings):
+#
+#   computer-name             print the computer name
+#   computer-name set <name>  rename the computer
+#
+# The name lives in openrc-settingsd's org.freedesktop.hostname1, as for
+# Settings: the computer name is its pretty hostname, and the hostname is made
+# from it the way S16hostname makes it at boot. polkit lets wheel members
+# rename without a password (see
+# /usr/share/polkit-1/rules.d/50-settingsd-wheel.rules), so this runs as the
+# session user and needs no sudo. hostname1 sets the live hostname and keeps
+# both names in /data/lib, so they survive reboots and image updates; the
+# Bluetooth name follows through BlueZ's hostname plugin.
+
+DEST=org.freedesktop.hostname1
+OBJECT=/org/freedesktop/hostname1
+
+# A hostname made of a name: lowercase letters, digits and single hyphens,
+# at most 63 characters, none at either end. The same as S16hostname's.
+sanitize() {
+	tr -d '\000' | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9]\{1,\}/-/g' -e 's/^-*//' | cut -c1-63 | sed -e 's/-*$//'
+}
+
+# A hostname1 property, or nothing when the service is not running.
+property() {
+	dbus-send --system --print-reply=literal --dest=$DEST $OBJECT \
+		org.freedesktop.DBus.Properties.Get string:$DEST string:"$1" 2>/dev/null |
+		sed -e '1s/^[[:space:]]*variant[[:space:]]*//'
+}
+
+# A hostname1 method taking a string and interactive=false.
+call() {
+	dbus-send --system --print-reply --dest=$DEST $OBJECT \
+		$DEST."$1" string:"$2" boolean:false >/dev/null
+}
+
+case "$1" in
+	"")
+		# The order Settings reads in: the user's name, then the name
+		# S16hostname chose at boot, then the hostname.
+		name=$(property PrettyHostname)
+		[ -n "$name" ] || { [ -r /run/computer-name ] && name=$(head -n 1 /run/computer-name); }
+		[ -n "$name" ] || name=$(hostname)
+		printf '%s\n' "$name"
+		;;
+	set)
+		name=$2
+		if [ -z "$name" ]; then
+			echo "computer-name: the name is empty" >&2
+			exit 1
+		fi
+		# Characters, not bytes: UTF-8 continuation bytes are dropped
+		# before counting, as busybox's wc has no -m without Unicode.
+		if [ "$(printf '%s' "$name" | LC_ALL=C tr -d '\200-\277' | wc -c)" -gt 63 ]; then
+			echo "computer-name: the name is longer than 63 characters" >&2
+			exit 1
+		fi
+		if printf '%s' "$name" | grep -q '[[:cntrl:]]'; then
+			echo "computer-name: the name has control characters" >&2
+			exit 1
+		fi
+		call SetPrettyHostname "$name" || exit 1
+		# A name with no Latin letters or digits makes no hostname; it
+		# stays the computer name alone, and the hostname is left as it is.
+		host=$(printf '%s' "$name" | sanitize)
+		if [ -n "$host" ]; then
+			call SetStaticHostname "$host" || exit 1
+			call SetHostname "$host" || exit 1
+		fi
+		;;
+	*)
+		echo "Usage: $0 [set <name>]" >&2
+		exit 1
+		;;
+esac
