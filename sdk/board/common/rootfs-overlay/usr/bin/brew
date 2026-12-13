@@ -1,0 +1,21 @@
+#!/bin/sh
+# brew before Homebrew is installed: the first run installs it (brew-setup),
+# then runs the command it was given, so `brew install htop` works on a fresh
+# image without a separate setup step.
+#
+# Once Homebrew is installed, login shells find its own brew first
+# (/etc/profile.d/brew.sh puts /home/linuxbrew/.linuxbrew/bin ahead of
+# /usr/bin), and this only passes the command through - for shells started
+# before the install, and for programs that run /usr/bin/brew by path.
+
+PREFIX=/home/linuxbrew/.linuxbrew
+
+if [ ! -x "${PREFIX}/bin/brew" ]; then
+	echo "Homebrew is not installed yet; installing it first." >&2
+	/usr/bin/brew-setup || exit
+	# Nothing more to do when the command was only "brew".
+	[ $# -gt 0 ] || exit 0
+	echo >&2
+fi
+
+exec "${PREFIX}/bin/brew" "$@"
