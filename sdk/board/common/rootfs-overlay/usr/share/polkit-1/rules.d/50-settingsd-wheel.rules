@@ -1,0 +1,20 @@
+/* -*- mode: js; js-indent-level: 4; indent-tabs-mode: nil -*- */
+
+// Let the desktop user name the computer and set its clock, timezone and
+// keyboard layout.
+//
+// openrc-settingsd's hostname1, timedate1 and locale1 ask polkit before each
+// change, and their policies want an administrator's password for anyone
+// polkit does not see as the active local user. The images track no login
+// sessions (there is no elogind), so that is every user, and with no
+// authentication agent the answer is a flat no - About in Settings could
+// not rename the computer. Members of wheel get the same over these as over
+// NetworkManager (50-networkmanager-wheel.rules).
+polkit.addRule(function(action, subject) {
+    if ((action.id.indexOf("org.freedesktop.hostname1.") == 0 ||
+         action.id.indexOf("org.freedesktop.timedate1.") == 0 ||
+         action.id.indexOf("org.freedesktop.locale1.") == 0) &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});
