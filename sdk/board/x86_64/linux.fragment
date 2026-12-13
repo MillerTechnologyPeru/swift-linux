@@ -42,8 +42,10 @@ CONFIG_CFG80211=y
 CONFIG_CFG80211_WEXT=y
 CONFIG_MAC80211=y
 CONFIG_RFKILL=y
-# mac80211_hwsim provides a virtual wifi radio, again for testing in QEMU.
-CONFIG_MAC80211_HWSIM=y
+# mac80211_hwsim provides virtual wifi radios for testing in QEMU. A module,
+# loaded only on QEMU by init.d/S12qemu-hwsim, so real machines do not show
+# two phantom radios.
+CONFIG_MAC80211_HWSIM=m
 
 # --- Real PC hardware -----------------------------------------------------
 # The base x86_64 defconfig already covers most of this; these are the pieces
