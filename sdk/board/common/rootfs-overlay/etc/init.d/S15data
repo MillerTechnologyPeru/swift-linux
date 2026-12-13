@@ -391,6 +391,38 @@ start() {
 	seed_app "Heroic.sh"     /usr/bin/heroic
 	seed_app "PortMaster.sh" /usr/bin/portmaster
 
+	# Shortcuts to the image's own apps, /usr/lib/linux-app/<id>.app, in
+	# /data/apps, which /var/lib/linux-app links to: the folder of apps
+	# holds every app, the image's and those installed since. Each is
+	# seeded once, like the Apps entries above: a shortcut the user deletes
+	# stays deleted, and an app a newer image adds gets one on the next
+	# boot. A shortcut to an app the image no longer has is removed, and
+	# forgotten, so the app gets one again if an image brings it back. An
+	# app installed over a shortcut is a directory, not a link, and is the
+	# user's: it is never touched.
+	for app in /usr/lib/linux-app/*.app; do
+		[ -d "${app}" ] || continue
+		name="${app##*/}"
+		grep -qxF "${name}" "${DATA}/apps/.shortcuts" 2>/dev/null && continue
+		if [ ! -e "${DATA}/apps/${name}" ] && [ ! -L "${DATA}/apps/${name}" ]; then
+			ln -s "${app}" "${DATA}/apps/${name}"
+			chown -h user:user "${DATA}/apps/${name}"
+		fi
+		echo "${name}" >> "${DATA}/apps/.shortcuts"
+	done
+	for link in "${DATA}"/apps/*.app; do
+		[ -L "${link}" ] && [ ! -e "${link}" ] || continue
+		case "$(readlink "${link}")" in
+		/usr/lib/linux-app/*)
+			rm -f "${link}"
+			grep -vxF "${link##*/}" "${DATA}/apps/.shortcuts" \
+				> "${DATA}/apps/.shortcuts.new" 2>/dev/null
+			mv -f "${DATA}/apps/.shortcuts.new" "${DATA}/apps/.shortcuts"
+			;;
+		esac
+	done
+	[ ! -f "${DATA}/apps/.shortcuts" ] || chown user:user "${DATA}/apps/.shortcuts"
+
 	# Seed the Steam system's launch entries (client + Big Picture) when
 	# the image ships Steam. Only ever into an empty directory: once the
 	# user has arranged their own shortcuts, theirs is the layout.
