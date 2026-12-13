@@ -1,67 +1,131 @@
 #!/bin/sh
 # Name the system after its hardware, unless the user has named it.
 #
-# The name comes from, in order:
+# The system has two names, as a Mac does:
 #
-#   1. /data/lib/hostname, the user's own name for the system, which stays
-#      across boots and image updates:
+#   - The computer name, for people: "IdeaPad 1 14IAU7", "Coleman's Laptop".
+#     It is what Bluetooth devices see and what Settings shows and edits.
+#   - The hostname, for the network: lowercase letters, digits and hyphens,
+#     made from the computer name ("ideapad-1-14iau7", "coleman-s-laptop").
 #
-#        echo mybook | sudo tee /data/lib/hostname
+# The computer name comes from, in order:
+#
+#   1. PRETTY_HOSTNAME in /data/lib/machine-info, the user's own name for
+#      the system, which stays across boots and image updates. Settings sets
+#      it through openrc-settingsd's org.freedesktop.hostname1, which keeps
+#      its machine-info and static hostname there instead of in /etc.
 #
 #   2. The hardware's model, as fastfetch shows it for Host: the device
 #      tree's model (PowerBook6,7, Anbernic RG35XX H) or, without one, the
-#      DMI product name (OptiPlex 7020), lowercased with everything but
-#      letters and digits made a hyphen: powerbook6-7, anbernic-rg35xx-h,
-#      optiplex-7020.
+#      DMI product name (OptiPlex 7020). Lenovo keeps the machine type
+#      there (82V6) and the model in the product version (IdeaPad 1
+#      14IAU7), so for Lenovo the version is used.
 #
-#   3. The image's default, BR2_TARGET_GENERIC_HOSTNAME, which post-build.sh
-#      keeps in /etc/conf.d/hostname. OpenRC's hostname service sets it in
-#      the boot runlevel, before the data partition is mounted.
+#   3. The hostname.
+#
+# The hostname comes from, in order: /data/lib/hostname (the static hostname
+# hostname1 sets beside the computer name, or by hand:
+# echo mybook | sudo tee /data/lib/hostname); the
+# computer name, lowercased with everything but letters and digits made a
+# hyphen; and the image's default, BR2_TARGET_GENERIC_HOSTNAME, which
+# post-build.sh keeps in /etc/conf.d/hostname. OpenRC's hostname service sets
+# that one in the boot runlevel, before the data partition is mounted.
 #
 # The rootfs is read-only, so /etc/hostname and /etc/hosts are symlinks to
 # /run/hostname and /run/hosts, which this writes. /etc/hosts maps the name
 # to 127.0.1.1: there is no nss-myhostname to resolve it otherwise, and sudo
-# warns when it cannot. Runs after S15data, which mounts /data, and before
-# S30dbus-daemon, S45NetworkManager and S50avahi-daemon, which take the name
-# from the kernel as they start.
+# warns when it cannot. The computer name goes to /run/computer-name, for
+# Settings to show while no name is set, and into /run/bluetooth/main.conf -
+# BlueZ's own configuration with its Name set, which /etc/default/bluetoothd
+# points bluetoothd at. BlueZ's hostname plugin names the adapter from
+# hostname1's pretty or static hostname, live, once one is set; until then
+# it leaves this Name, and without it every system is "BlueZ 5.87".
+# Runs after S15data, which mounts /data, and before S30dbus-daemon,
+# S40bluetoothd, S45NetworkManager and S50avahi-daemon, which take the name
+# as they start.
 
-OVERRIDE=/data/lib/hostname
+MACHINE_INFO=/data/lib/machine-info
+HOSTNAME_FILE=/data/lib/hostname
+BLUETOOTH_CONF=/etc/bluetooth/main.conf
 
-# A hostname made of a model name: lowercase letters, digits and single
-# hyphens, at most 63 characters, none at either end.
+# A hostname made of a name: lowercase letters, digits and single hyphens,
+# at most 63 characters, none at either end.
 sanitize() {
 	tr -d '\000' | tr 'A-Z' 'a-z' | sed -e 's/[^a-z0-9]\{1,\}/-/g' -e 's/^-*//' | cut -c1-63 | sed -e 's/-*$//'
 }
 
-# The hardware's model, or nothing for placeholders firmware leaves in DMI.
+# A file's first line, with NULs and surrounding blanks dropped.
+first_line() {
+	[ -r "$1" ] || return 0
+	tr -d '\000' < "$1" | head -n 1 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+
+# The user's computer name: PRETTY_HOSTNAME in machine-info, a shell
+# fragment hostname1 writes with shell quoting, so it is read by the shell.
+pretty_hostname() {
+	[ -r "$MACHINE_INFO" ] || return 0
+	( PRETTY_HOSTNAME=""; . "$MACHINE_INFO" >/dev/null 2>&1; printf '%s\n' "$PRETTY_HOSTNAME" ) | head -n 1
+}
+
+# A DMI field, or nothing for the placeholders firmware leaves there.
+dmi() {
+	value=$(first_line "/sys/class/dmi/id/$1")
+	case "$(printf '%s' "$value" | sanitize)" in
+		""|to-be-filled-by-o-e-m|system-product-name|system-version|default-string|not-applicable|none|not-specified) ;;
+		*) printf '%s\n' "$value" ;;
+	esac
+}
+
+# The hardware's model, as people write it.
 model() {
 	if [ -r /sys/firmware/devicetree/base/model ]; then
-		sanitize < /sys/firmware/devicetree/base/model
-	elif [ -r /sys/class/dmi/id/product_name ]; then
-		name=$(sanitize < /sys/class/dmi/id/product_name)
-		case "$name" in
-			""|to-be-filled-by-o-e-m|system-product-name|default-string|not-applicable|none) ;;
-			*) echo "$name" ;;
+		first_line /sys/firmware/devicetree/base/model
+	else
+		case "$(first_line /sys/class/dmi/id/sys_vendor)" in
+			LENOVO) name=$(dmi product_version) ;;
+			*) name="" ;;
 		esac
+		[ -n "$name" ] || name=$(dmi product_name)
+		printf '%s\n' "$name"
 	fi
+}
+
+# BlueZ's configuration with Name set to $1. Backslashes are escapes in its
+# values, so they are doubled.
+bluetooth_conf() {
+	[ -r "$BLUETOOTH_CONF" ] || return 0
+	mkdir -p /run/bluetooth
+	value=$(printf '%s' "$1" | sed 's/\\/\\\\/g')
+	NAME="$value" awk '
+		!done && /^#?[[:space:]]*Name[[:space:]]*=/ { print "Name = " ENVIRON["NAME"]; done = 1; next }
+		{ print }
+	' "$BLUETOOTH_CONF" > /run/bluetooth/main.conf.new
+	chmod 0644 /run/bluetooth/main.conf.new
+	mv /run/bluetooth/main.conf.new /run/bluetooth/main.conf
 }
 
 case "$1" in
 	start)
+		computer=$(pretty_hostname)
 		name=""
-		if [ -s "$OVERRIDE" ]; then
-			read -r name _ < "$OVERRIDE"
+		if [ -s "$HOSTNAME_FILE" ]; then
+			read -r name _ < "$HOSTNAME_FILE"
 		fi
-		[ -n "$name" ] || name=$(model)
+		[ -n "$name" ] || name=$(printf '%s' "$computer" | sanitize)
+		[ -n "$computer" ] || computer=$(model)
+		[ -n "$name" ] || name=$(printf '%s' "$computer" | sanitize)
 		if [ -z "$name" ]; then
 			hostname=""
 			[ -r /etc/conf.d/hostname ] && . /etc/conf.d/hostname
 			name=${hostname:-$(hostname)}
 		fi
+		[ -n "$computer" ] || computer=$name
 		printf '%s\n' "$name" > /run/hostname
 		printf '127.0.0.1\tlocalhost\n127.0.1.1\t%s\n' "$name" > /run/hosts
-		chmod 0644 /run/hostname /run/hosts
+		printf '%s\n' "$computer" > /run/computer-name
+		chmod 0644 /run/hostname /run/hosts /run/computer-name
 		hostname "$name"
+		bluetooth_conf "$computer"
 		;;
 	stop)
 		;;
