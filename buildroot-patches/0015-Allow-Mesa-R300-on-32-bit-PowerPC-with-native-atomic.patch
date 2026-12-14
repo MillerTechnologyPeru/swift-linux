@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:28 -0500
+Subject: [PATCH] Allow Mesa R300 on 32-bit PowerPC with native atomics
+
+---
+ package/mesa3d/Config.in | 9 +++------
+ 1 file changed, 3 insertions(+), 6 deletions(-)
+
+diff --git a/package/mesa3d/Config.in b/package/mesa3d/Config.in
+index a1a5db232d..cb5d91b256 100644
+--- a/package/mesa3d/Config.in
++++ b/package/mesa3d/Config.in
+@@ -218,12 +218,9 @@ comment "panfrost driver needs host gcc >= 7"
+ 
+ config BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_R300
+ 	bool "Gallium Radeon R300 driver"
+-	depends on BR2_i386 || BR2_x86_64
+-	# lbdrm's radeon option depends on LIBDRM_HAS_ATOMIC. Propagating
+-	# that dependency here causes a circular dependency that Kconfig
+-	# can't see is just spurious. However, that dependency is about
+-	# the toolchain having sync4 primitives, which is always a given
+-	# for x86.
++	depends on BR2_i386 || BR2_x86_64 || (BR2_powerpc && BR2_TOOLCHAIN_HAS_SYNC_4)
++	# libdrm Radeon needs atomic operations. Require native sync4 on
++	# PowerPC to avoid a circular dependency on LIBDRM_HAS_ATOMIC.
+ 	select BR2_PACKAGE_MESA3D_GALLIUM_DRIVER
+ 	select BR2_PACKAGE_LIBDRM_RADEON
+ 	help
