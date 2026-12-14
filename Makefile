@@ -34,16 +34,18 @@ SHELL := /bin/bash
 REPO_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 # Buildroot and the two BR2_EXTERNAL trees this repo builds against are git
 # submodules, so a checkout pins the exact revisions it was tested with:
-#   buildroot/  MillerTechnologyPeru/buildroot        the Buildroot fork
+#   buildroot/  buildroot/buildroot                   upstream Buildroot
 #   swift/      MillerTechnologyPeru/buildroot-swift  the Swift runtime packages
 #   ports/      MillerTechnologyPeru/buildroot-ports  apps, games and libraries
 # Run "git submodule update --init" (or clone with --recurse-submodules) first.
-BUILDROOT ?= $(REPO_DIR)/buildroot
+# Builds use upstream Buildroot with buildroot-patches applied, which
+# util/prepare-buildroot.sh makes in .buildroot ("make submodules" runs it).
+BUILDROOT ?= $(REPO_DIR)/.buildroot
 BR_SWIFT ?= $(REPO_DIR)/swift
 BR_PORTS ?= $(REPO_DIR)/ports
 OUTPUT_BASE ?= $(REPO_DIR)/output
-# Buildroot's default download dir ($(TOPDIR)/dl) is already shared across all
-# per-arch outputs; only pass BR2_DL_DIR when the caller sets DL_DIR, so a
+# Buildroot's default download dir ($(TOPDIR)/dl, which links to the
+# submodule's dl) is already shared across all per-arch outputs; only pass BR2_DL_DIR when the caller sets DL_DIR, so a
 # prebuilt output's cached downloads keep resolving.
 DL_DIR ?=
 DL_OPT := $(if $(DL_DIR),BR2_DL_DIR=$(DL_DIR))
@@ -196,13 +198,15 @@ help list:
 	@echo "Bundles: $(BUNDLES)"
 	@echo "Verbs:   <a>-bundle [PACK=1] [BUNDLE_ARCHES=\"arm64 x86_64\"] [BUNDLE_SDK=name], bundles-clean"
 
-# submodules: check out buildroot/, swift/ and ports/ if the clone skipped them.
+# submodules: check out buildroot/, swift/ and ports/ if the clone skipped them,
+# then make the patched Buildroot (unless BUILDROOT names another tree).
 # Every build depends on this, so a plain "git clone" still just works.
 submodules:
-	@for d in $(BUILDROOT) $(BR_SWIFT) $(BR_PORTS); do \
+	@for d in $(REPO_DIR)/buildroot $(BR_SWIFT) $(BR_PORTS); do \
 		[ -e "$$d/Config.in" ] || { echo "checking out submodules..."; \
 			git -C $(REPO_DIR) submodule update --init || exit 1; break; }; \
 	done
+	@$(if $(filter $(REPO_DIR)/.buildroot,$(BUILDROOT)),$(REPO_DIR)/util/prepare-buildroot.sh >/dev/null)
 
 # ---- per-target pattern rules -------------------------------------------
 # %-defconfig: just generate the defconfig.
