@@ -66,6 +66,13 @@ KERN_SECTORS=65536
 KERN_B_START=73728
 CROS_ROOT_START=139264
 
+# util-linux installs lsblk to /bin, but BusyBox's lsblk applet is a link
+# in /usr/bin. sudo's secure_path searches /usr first, which picks the
+# applet, and it has none of the options used below. Search /bin and
+# /sbin first.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
 say() { printf '%s\n' "$*"; }
 die() { printf 'system-install: %s\n' "$*" >&2; exit 1; }
 
