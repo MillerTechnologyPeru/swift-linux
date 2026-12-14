@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:26 -0500
+Subject: [PATCH] package: pass PKG_CONFIG_FOR_BUILD to target configure
+
+TARGET_CONFIGURE_OPTS already carries a full *_FOR_BUILD set - CC, CXX,
+LD, the flags - for packages that compile a helper to run during their
+own build. It did not carry a pkg-config, so pkg.m4's
+PKG_PROG_PKG_CONFIG_FOR_BUILD picks the pkg-config on PATH, which is the
+target wrapper, and a helper's library flags come back pointing into the
+sysroot:
+
+    GLIB_LIBS_FOR_BUILD = -L<sysroot>/usr/lib -lgio-2.0 ...
+    /usr/bin/ld: cannot find /lib64/libc.so.6: No such file or directory
+
+That is ibus's gen-internal-compose-table: host compiler, target glib,
+and the sysroot libc.so linker script naming a path that only exists on
+the target.
+
+Set PKG_CONFIG_FOR_BUILD to the wrapper steered at HOST_DIR by the same
+variables HOST_MAKE_ENV uses. It has to be a single command that works
+with no help from the environment, since configure invokes it bare, so
+it is written as an env prefix rather than a second wrapper script.
+
+Checked against ibus's own configure.ac invocation: --libs for its glib
+set answers -L$(HOST_DIR)/lib with no sysroot.
+---
+ package/Makefile.in | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/package/Makefile.in b/package/Makefile.in
+index a55fdf8a7c..be6fb74e86 100644
+--- a/package/Makefile.in
++++ b/package/Makefile.in
+@@ -296,6 +296,7 @@ TARGET_CONFIGURE_OPTS = \
+ 	CXXFLAGS_FOR_BUILD="$(HOST_CXXFLAGS)" \
+ 	LDFLAGS_FOR_BUILD="$(HOST_LDFLAGS)" \
+ 	FCFLAGS_FOR_BUILD="$(HOST_FCFLAGS)" \
++	PKG_CONFIG_FOR_BUILD="$(PKG_CONFIG_FOR_BUILD)" \
+ 	DEFAULT_ASSEMBLER="$(TARGET_AS)" \
+ 	DEFAULT_LINKER="$(TARGET_LD)" \
+ 	CPPFLAGS="$(TARGET_CPPFLAGS)" \
+@@ -309,6 +310,22 @@ TARGET_CONFIGURE_OPTS = \
+ 	INTLTOOL_PERL=$(PERL)
+ 
+ 
++# A pkg-config that answers for the build machine on its own, for the
++# PKG_CONFIG_FOR_BUILD that pkg.m4's PKG_PROG_PKG_CONFIG_FOR_BUILD consults.
++# The pkg-config wrapper defaults to the target sysroot; these variables
++# steer it at HOST_DIR instead. Packages that build a helper to run during
++# their own build - ibus's gen-internal-compose-table, for one - ask this
++# for the flags of the libraries that helper links, and without it get the
++# target's glib and a link against a libc that is not there.
++# No quotes inside: the whole thing is itself quoted where it is passed to
++# configure, and HOST_DIR carries no spaces.
++PKG_CONFIG_FOR_BUILD = env \
++	PKG_CONFIG_SYSROOT_DIR=/ \
++	PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 \
++	PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 \
++	PKG_CONFIG_LIBDIR=$(HOST_DIR)/lib/pkgconfig:$(HOST_DIR)/share/pkgconfig \
++	$(PKG_CONFIG_HOST_BINARY)
++
+ HOST_MAKE_ENV = \
+ 	GIT_DIR=. \
+ 	PATH=$(BR_PATH) \
