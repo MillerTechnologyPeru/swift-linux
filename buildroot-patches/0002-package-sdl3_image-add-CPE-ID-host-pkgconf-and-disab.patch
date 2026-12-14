@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:26 -0500
+Subject: [PATCH] package/sdl3_image: add CPE ID, host-pkgconf, and disable
+ AVIF saving
+
+Set the CPE vendor and product so pkg-stats can match the package
+against the NVD.
+
+The image libraries are located through pkg-config, so depend on
+host-pkgconf rather than relying on it being pulled in by something
+else.
+
+AVIF encoding needs a libavif built with an encoder, which Buildroot
+does not guarantee; only enable decoding.
+---
+ package/sdl3_image/sdl3_image.mk | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/package/sdl3_image/sdl3_image.mk b/package/sdl3_image/sdl3_image.mk
+index 954bc3e67a..719dc4221b 100644
+--- a/package/sdl3_image/sdl3_image.mk
++++ b/package/sdl3_image/sdl3_image.mk
+@@ -9,8 +9,10 @@ SDL3_IMAGE_SITE = https://www.libsdl.org/projects/SDL_image/release
+ SDL3_IMAGE_SOURCE = SDL3_image-$(SDL3_IMAGE_VERSION).tar.gz
+ SDL3_IMAGE_LICENSE = Zlib
+ SDL3_IMAGE_LICENSE_FILES = LICENSE.txt
++SDL3_IMAGE_CPE_ID_VENDOR = libsdl
++SDL3_IMAGE_CPE_ID_PRODUCT = sdl_image
+ SDL3_IMAGE_INSTALL_STAGING = YES
+-SDL3_IMAGE_DEPENDENCIES = sdl3
++SDL3_IMAGE_DEPENDENCIES = sdl3 host-pkgconf
+ 
+ # Do not use vendored dependencies
+ # Request dynamic linking to dependencies instead of dlopen()
+@@ -35,7 +37,9 @@ endif
+ 
+ ifeq ($(BR2_PACKAGE_LIBAVIF),y)
+ SDL3_IMAGE_DEPENDENCIES += libavif
+-SDL3_IMAGE_CONF_OPTS += -DSDLIMAGE_AVIF=ON
++SDL3_IMAGE_CONF_OPTS += \
++	-DSDLIMAGE_AVIF=ON \
++	-DSDLIMAGE_AVIF_SAVE=OFF
+ else
+ SDL3_IMAGE_CONF_OPTS += -DSDLIMAGE_AVIF=OFF
+ endif
