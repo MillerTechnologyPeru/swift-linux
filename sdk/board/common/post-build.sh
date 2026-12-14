@@ -164,22 +164,13 @@ if ls "${TARGET_DIR}"/usr/share/alsa/alsa.conf.d/*-pipewire*.conf >/dev/null 2>&
 	done
 fi
 
-# VLC's program and desktop entries. The vlc package is in the image for
-# libvlc, which EmulationStation plays its video previews through, and it is
-# built with no interface (no Qt): `vlc` opened no window, yet its entry put
-# "VLC media player" in every app list. VLC comes from Flathub instead -
-# org.videolan.VLC.desktop in the overlay installs it on first launch - and
-# /usr/bin/vlc runs that, where the image has Flatpak. libvlc and its
-# plugins stay.
-rm -f "${TARGET_DIR}/usr/bin/vlc" "${TARGET_DIR}/usr/bin/cvlc" \
-	"${TARGET_DIR}/usr/bin/rvlc" "${TARGET_DIR}/usr/bin/vlc-wrapper" \
-	"${TARGET_DIR}"/usr/share/applications/vlc*.desktop
-if [ -x "${TARGET_DIR}/usr/bin/flatpak" ]; then
-	printf '%s\n' '#!/bin/sh' '# VLC from Flathub (see post-build.sh).' \
-		'exec /usr/bin/flathub-run org.videolan.VLC "$@"' \
-		> "${TARGET_DIR}/usr/bin/vlc"
-	chmod 0755 "${TARGET_DIR}/usr/bin/vlc"
-fi
+# VLC's desktop entries. The vlc package is in the image for libvlc, which
+# EmulationStation plays its video previews through, and it is built with no
+# interface (no Qt): its entry put "VLC media player" in every app list, and
+# opening it showed no window. VLC itself installs from Flathub
+# (org.videolan.VLC) for anyone who wants it. The programs stay: cvlc plays
+# from a terminal.
+rm -f "${TARGET_DIR}"/usr/share/applications/vlc*.desktop
 
 # ntp's S48sntp sets the clock once at boot, before NetworkManager has a
 # connection, so it always failed ("pool.ntp.org lookup error"). The same
