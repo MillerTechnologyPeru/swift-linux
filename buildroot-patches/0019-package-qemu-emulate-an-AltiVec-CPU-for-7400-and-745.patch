@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:29 -0500
+Subject: [PATCH] package/qemu: emulate an AltiVec CPU for 7400 and 7450 user
+ mode
+
+---
+ package/qemu/Config.in.host | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/package/qemu/Config.in.host b/package/qemu/Config.in.host
+index 0efb48ecfa..6d90f032cd 100644
+--- a/package/qemu/Config.in.host
++++ b/package/qemu/Config.in.host
+@@ -88,6 +88,9 @@ config BR2_PACKAGE_HOST_QEMU_LINUX_USER_MODE
+ config BR2_PACKAGE_HOST_QEMU_USER_MODE_ARGS
+ 	string
+ 	default "-cpu Nehalem,check=false" if BR2_x86_corei7
++	# qemu-user emulates a 750, with no AltiVec, unless told otherwise
++	default "-cpu 7400" if BR2_powerpc_7400
++	default "-cpu 7450" if BR2_powerpc_7450
+ 
+ config BR2_PACKAGE_HOST_QEMU_VDE2
+ 	bool "VDE2 support"
