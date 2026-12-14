@@ -374,7 +374,7 @@ jobs:
           # Everything comes from the repo's submodules; the seeded tree at
           # /mnt/br/output/<arch> supplies the toolchain and swift so only the
           # image profile's delta compiles.
-          export BUILDROOT="$GITHUB_WORKSPACE/buildroot"
+          export BUILDROOT="$GITHUB_WORKSPACE/.buildroot"
           export BR2_EXTERNAL_SWIFT="$GITHUB_WORKSPACE/swift"
           export BR2_EXTERNAL_PORTS="$GITHUB_WORKSPACE/ports"
           export OUTPUT_BASE=/mnt/br/output
