@@ -284,11 +284,16 @@ br_build() {
 	# way, so a patch added there is no more self-applying than one added to a
 	# ports package. Watching only ports would have left libical's gir fix
 	# unapplied on every tree that already had it extracted.
+	#
+	# The fork's own package directories are walked too, for the patches it
+	# carries on Buildroot's packages. WenQuanYi's fontconfig fix went there
+	# and sat unapplied on a tree that had extracted the package that morning.
 	local stampdir="$out/.ports-patch-stamps" pdir pname stamp digest prev
 	mkdir -p "$stampdir" 2>/dev/null || true
 	if [ -d "$stampdir" ]; then
 		for pdir in "$BR2_EXTERNAL_PORTS"/package/*/*/ \
-			    "$REPO_DIR"/external/patches/packages/*/; do
+			    "$REPO_DIR"/external/patches/packages/*/ \
+			    "$BUILDROOT"/package/*/; do
 			# The glob for a directory that does not exist comes back
 			# unexpanded; there is nothing to digest in that case.
 			[ -d "$pdir" ] || continue
@@ -310,6 +315,7 @@ br_build() {
 			# same commit.
 			case $pdir in
 			"$REPO_DIR"/external/patches/*) stamp="global--$pname" ;;
+			"$BUILDROOT"/package/*)         stamp="buildroot--$pname" ;;
 			*)                              stamp="$pname" ;;
 			esac
 			digest=$(cat "$pdir"*.patch 2>/dev/null | sha256sum | cut -d' ' -f1)
