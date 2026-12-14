@@ -1,0 +1,26 @@
+From: swift-linux
+Subject: [PATCH] 44-wqy-zenhei.conf: test the family by one name
+
+fontconfig reads every rule in conf.avail, enabled or not, and warns
+about a test with more than one value on every program's standard
+error:
+
+  Fontconfig warning: "/usr/share/fontconfig/conf.avail/44-wqy-zenhei.conf",
+  line 11: Having multiple values in <test> isn't supported and may not
+  work as expected
+
+Every face of the font carries its English family name, so testing that
+one name matches the same fonts.
+
+---
+--- a/44-wqy-zenhei.conf
++++ b/44-wqy-zenhei.conf
+@@ -6,8 +6,6 @@
+   <match target="font">
+         <test qual="any" name="family">
+                 <string>WenQuanYi Zen Hei</string>
+-                <string>文泉驿正黑</string>
+-                <string>文泉驛正黑</string>
+         </test> 
+         <edit name="globaladvance"><bool>false</bool></edit>
+         <edit name="spacing"><int>0</int></edit>
