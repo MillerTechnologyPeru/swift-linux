@@ -7,7 +7,7 @@ so a checkout pins the revisions it was tested against:
 
 | Path | Repository | Provides |
 |---|---|---|
-| `buildroot/` | [MillerTechnologyPeru/buildroot](https://github.com/MillerTechnologyPeru/buildroot) | the Buildroot fork |
+| `buildroot/` | [buildroot/buildroot](https://github.com/buildroot/buildroot) | upstream Buildroot; builds use it with `buildroot-patches/` applied, in `.buildroot`, which `util/prepare-buildroot.sh` makes |
 | `swift/` | [buildroot-swift](https://github.com/MillerTechnologyPeru/buildroot-swift) | the Swift toolchain and runtime packages |
 | `ports/` | [buildroot-ports](https://github.com/MillerTechnologyPeru/buildroot-ports) | apps, games and the GUI libraries they need |
 
