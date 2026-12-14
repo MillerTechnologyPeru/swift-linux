@@ -108,3 +108,7 @@ swift_linux_defconfig
 
 # Python bytecode from the util/ scripts
 __pycache__/
+
+# The patched Buildroot that util/prepare-buildroot.sh makes
+/.buildroot
+/.buildroot.new
