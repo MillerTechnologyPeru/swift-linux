@@ -1,0 +1,144 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:28 -0500
+Subject: [PATCH] package/libheif: build the gdk-pixbuf HEIF loader
+
+libheif could decode a HEIC file and GTK could not open one. The
+loader that bridges the two is disabled unconditionally here -
+-DWITH_GDK_PIXBUF=OFF sits in the constant CONF_OPTS list - so
+nautilus thumbnails nothing, the image viewer opens nothing, and only
+programs linking libheif directly see these files at all. Every iPhone
+photo, on a desktop image that ships the decoder for them.
+
+Turning it on for the target is one conditional. Two things about it
+are worth writing down.
+
+Where it installs is decided by pkg-config:
+
+  pkg-config gdk-pixbuf-2.0 --variable gdk_pixbuf_moduledir \
+            --define-variable=prefix=$(CMAKE_INSTALL_PREFIX)
+
+gdk_pixbuf_moduledir derives from libdir, and pkgconf sysroot-prefixes
+libdir-derived variables. Without that --define-variable it answers with
+an absolute path into staging and the install reproduces the whole build
+path under DESTDIR - the failure librsvg carries a comment about.
+libheif passes it already, so the answer is correct for both prefixes:
+/usr/lib/gdk-pixbuf-2.0/2.10.0/loaders for the target,
+$(HOST_DIR)/lib/... for the host.
+
+The host build is the part that is not obvious. gdk-pixbuf generates the
+target's loaders.cache by running gdk-pixbuf-query-loaders over the
+loaders in HOST_DIR - it cannot dlopen a target module to ask what mime
+types it handles - so a loader with no host counterpart is installed on
+the target, named in no cache, and never loaded. A target-only build
+would have produced exactly the shape of bug this is fixing. Hence a
+host libheif whose only enabled feature is the loader: no codecs, no
+examples, nothing else.
+
+That also makes the build order load-bearing, so gdk-pixbuf now depends
+on host-libheif rather than hoping. librsvg's loader does reach the
+cache without such a dependency, but only because something else pulls
+host-librsvg in first; that is luck, and the same luck was already spent
+once on ffmpeg's vulkan support, which configured differently depending
+on whether vulkan-headers happened to land before it.
+---
+ package/gdk-pixbuf/gdk-pixbuf.mk | 14 ++++++++
+ package/libheif/libheif.mk       | 55 +++++++++++++++++++++++++++++++-
+ 2 files changed, 68 insertions(+), 1 deletion(-)
+
+diff --git a/package/gdk-pixbuf/gdk-pixbuf.mk b/package/gdk-pixbuf/gdk-pixbuf.mk
+index aebaee52c2..0f727accdb 100644
+--- a/package/gdk-pixbuf/gdk-pixbuf.mk
++++ b/package/gdk-pixbuf/gdk-pixbuf.mk
+@@ -69,6 +69,20 @@ GDK_PIXBUF_CONF_OPTS += -Dtiff=disabled
+ HOST_GDK_PIXBUF_CONF_OPTS += -Dtiff=disabled
+ endif
+ 
++# A loader whose provider builds after this package would be installed on the
++# target and left out of the cache below, because the cache is generated from
++# the loaders present in HOST_DIR at the moment this hook runs. That makes the
++# ordering a real dependency rather than a coincidence, so state it: host
++# libheif exists only to put a heif loader in HOST_DIR for the query to find.
++#
++# librsvg gets away without this - its loader does reach the cache - but only
++# because something else in the tree happens to pull host-librsvg in first.
++# That is luck, and the same luck has already been spent once here on
++# ffmpeg's vulkan support.
++ifeq ($(BR2_PACKAGE_LIBHEIF),y)
++GDK_PIXBUF_DEPENDENCIES += host-libheif
++endif
++
+ # gdk-pixbuf requires the loaders.cache file populated to work properly
+ # Rather than doing so at runtime, since the fs can be read-only, do so
+ # here after building and installing to target.
+diff --git a/package/libheif/libheif.mk b/package/libheif/libheif.mk
+index f53cdca4a2..00bf31255e 100644
+--- a/package/libheif/libheif.mk
++++ b/package/libheif/libheif.mk
+@@ -16,7 +16,6 @@ LIBHEIF_CONF_OPTS = \
+ 	-DWITH_AOM_ENCODER=OFF \
+ 	-DWITH_DEFLATE_HEADER_COMPRESSION=OFF \
+ 	-DWITH_EXAMPLES=OFF \
+-	-DWITH_GDK_PIXBUF=OFF \
+ 	-DWITH_LIBSHARPYUV=OFF \
+ 	-DWITH_RAV1E=OFF \
+ 	-DWITH_REDUCED_VISIBILITY=ON \
+@@ -77,4 +76,58 @@ else
+ LIBHEIF_CONF_OPTS += -DENABLE_PARALLEL_TILE_DECODING=ON
+ endif
+ 
++# The gdk-pixbuf loader, which is what makes a HEIC file visible to GTK
++# rather than only to programs that link libheif themselves - nautilus
++# thumbnails, the image viewer, anything going through GdkPixbuf.
++#
++# Where it installs is decided by pkg-config:
++#
++#   pkg-config gdk-pixbuf-2.0 --variable gdk_pixbuf_moduledir \
++#             --define-variable=prefix=$(CMAKE_INSTALL_PREFIX)
++#
++# gdk_pixbuf_moduledir derives from libdir, which pkgconf sysroot-prefixes,
++# so without that --define-variable it would answer with an absolute path
++# into the staging tree and the install would reproduce the whole build path
++# under DESTDIR - the failure librsvg carries a comment about. libheif
++# passes it already, so the answer is /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders
++# for the target and $(HOST_DIR)/lib/... for the host, both correct.
++ifeq ($(BR2_PACKAGE_GDK_PIXBUF),y)
++LIBHEIF_CONF_OPTS += -DWITH_GDK_PIXBUF=ON
++LIBHEIF_DEPENDENCIES += gdk-pixbuf
++else
++LIBHEIF_CONF_OPTS += -DWITH_GDK_PIXBUF=OFF
++endif
++
++# The host build exists only for that loader, and only so it can be seen.
++# gdk-pixbuf builds the target's loaders.cache by running
++# gdk-pixbuf-query-loaders over the loaders in HOST_DIR - it cannot dlopen a
++# target module to ask what it handles - so a loader with no host counterpart
++# is installed on the target and named in no cache, which is a file that
++# never loads. Hence a host libheif whose only configured feature is the
++# loader: no codecs, nothing else built, since what is wanted from it is the
++# module's declared mime types and nothing more.
++HOST_LIBHEIF_CONF_OPTS = \
++	-DENABLE_PLUGIN_LOADING=OFF \
++	-DWITH_AOM_DECODER=OFF \
++	-DWITH_AOM_ENCODER=OFF \
++	-DWITH_DAV1D=OFF \
++	-DWITH_DEFLATE_HEADER_COMPRESSION=OFF \
++	-DWITH_EXAMPLES=OFF \
++	-DWITH_FFMPEG_DECODER=OFF \
++	-DWITH_GDK_PIXBUF=ON \
++	-DWITH_JPEG_DECODER=OFF \
++	-DWITH_JPEG_ENCODER=OFF \
++	-DWITH_KVAZAAR=OFF \
++	-DWITH_LIBDE265=OFF \
++	-DWITH_LIBSHARPYUV=OFF \
++	-DWITH_OpenJPEG_DECODER=OFF \
++	-DWITH_OpenJPEG_ENCODER=OFF \
++	-DWITH_RAV1E=OFF \
++	-DWITH_REDUCED_VISIBILITY=ON \
++	-DWITH_SvtEnc=OFF \
++	-DWITH_X265=OFF
++
++HOST_LIBHEIF_DEPENDENCIES = host-gdk-pixbuf host-pkgconf
++
+ $(eval $(cmake-package))
++$(eval $(host-cmake-package))
