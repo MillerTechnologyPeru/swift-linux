@@ -67,6 +67,25 @@ for p in "$patches"/*.patch; do
 done
 echo "$digest" > "$tmp/$stamp"
 
+# What a build left in the last tree and Buildroot does not have - an
+# in-tree output directory, a .config - moves into the new one rather than
+# going with the old.
+if [ -d "$dst" ]; then
+	for e in "$dst"/* "$dst"/.[!.]*; do
+		[ -e "$e" ] || [ -L "$e" ] || continue
+		n=$(basename "$e")
+		[ "$n" = "$stamp" ] && continue
+		[ -e "$tmp/$n" ] || [ -L "$tmp/$n" ] || mv "$e" "$tmp/$n"
+	done
+fi
+# Downloads stay in the submodule's dl, where they were before there was a
+# prepared tree, so remaking it never costs a download. Builds that set
+# BR2_DL_DIR, as CI does, do not use it.
+if [ ! -e "$tmp/dl" ] && [ ! -L "$tmp/dl" ]; then
+	mkdir -p "$src/dl"
+	ln -s "$src/dl" "$tmp/dl"
+fi
+
 rm -rf "$dst"
 mv "$tmp" "$dst"
 echo "$dst"
