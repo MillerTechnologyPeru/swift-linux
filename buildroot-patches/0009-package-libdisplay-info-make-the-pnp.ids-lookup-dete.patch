@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:27 -0500
+Subject: [PATCH] package/libdisplay-info: make the pnp.ids lookup
+ deterministic
+
+libdisplay-info compiles a search table out of hwdata's pnp.ids at build
+time and looks hwdata up with dependency('hwdata', native: true) - a
+build-machine lookup - falling back to the build machine's
+/usr/share/hwdata/pnp.ids:
+
+    meson.build:24:11: ERROR: File /usr/share/hwdata/pnp.ids does not
+    exist.
+
+Whether that file exists depends on what the build host happens to have
+installed. Give hwdata a host variant installing pnp.ids and the .pc
+into HOST_DIR, and depend on it, so the native lookup always answers.
+
+The target hwdata dependency stays: it is what puts the ids on the
+target for everything else.
+---
+ package/hwdata/hwdata.mk                   | 26 ++++++++++++++++++++++
+ package/libdisplay-info/libdisplay-info.mk | 11 ++++++++-
+ 2 files changed, 36 insertions(+), 1 deletion(-)
+
+diff --git a/package/hwdata/hwdata.mk b/package/hwdata/hwdata.mk
+index 5858b821af..01b71dc802 100644
+--- a/package/hwdata/hwdata.mk
++++ b/package/hwdata/hwdata.mk
+@@ -39,4 +39,30 @@ define HWDATA_INSTALL_TARGET_CMDS
+ endef
+ endif
+ 
++# The host variant is for build-time consumers on the build machine.
++# libdisplay-info compiles a search table out of pnp.ids and looks hwdata up
++# with dependency('hwdata', native: true), falling back to the build
++# machine's /usr/share/hwdata/pnp.ids - which may or may not exist there:
++#
++#   meson.build:24:11: ERROR: File /usr/share/hwdata/pnp.ids does not exist.
++#
++# Installing pnp.ids and the .pc into HOST_DIR makes the native lookup
++# deterministic. The full id set is small; no options are mirrored.
++define HOST_HWDATA_CONFIGURE_CMDS
++	(cd $(@D); ./configure --prefix=$(HOST_DIR) --datadir=$(HOST_DIR)/share)
++endef
++
++define HOST_HWDATA_BUILD_CMDS
++	$(HOST_MAKE_ENV) $(MAKE) -C $(@D) hwdata.pc
++endef
++
++define HOST_HWDATA_INSTALL_CMDS
++	$(INSTALL) -D -m 0644 $(@D)/hwdata.pc \
++		$(HOST_DIR)/share/pkgconfig/hwdata.pc
++	$(INSTALL) -d -m 755 $(HOST_DIR)/share/hwdata
++	$(INSTALL) -m 644 -t $(HOST_DIR)/share/hwdata \
++		$(@D)/pnp.ids $(@D)/pci.ids $(@D)/usb.ids
++endef
++
+ $(eval $(generic-package))
++$(eval $(host-generic-package))
+diff --git a/package/libdisplay-info/libdisplay-info.mk b/package/libdisplay-info/libdisplay-info.mk
+index 64ed5f2e5d..35433dd0e8 100644
+--- a/package/libdisplay-info/libdisplay-info.mk
++++ b/package/libdisplay-info/libdisplay-info.mk
+@@ -10,7 +10,16 @@ LIBDISPLAY_INFO_SITE = https://gitlab.freedesktop.org/emersion/libdisplay-info/-
+ LIBDISPLAY_INFO_LICENSE = MIT
+ LIBDISPLAY_INFO_LICENSE_FILES = LICENSE
+ LIBDISPLAY_INFO_INSTALL_STAGING = YES
+-LIBDISPLAY_INFO_DEPENDENCIES = hwdata
++# host-hwdata as well: the pnp.ids lookup is dependency('hwdata',
++# native: true) - a build-machine lookup - and the fallback is the build
++# machine's /usr/share/hwdata/pnp.ids, which need not exist:
++#
++#   meson.build:24:11: ERROR: File /usr/share/hwdata/pnp.ids does not
++#   exist.
++#
++# The target hwdata satisfies the run-time interest; the host one makes
++# the build-time lookup deterministic.
++LIBDISPLAY_INFO_DEPENDENCIES = hwdata host-hwdata
+ 
+ # workaround for static_assert on uclibc-ng < 1.0.42
+ LIBDISPLAY_INFO_CFLAGS += $(TARGET_CFLAGS) -Dstatic_assert=_Static_assert
