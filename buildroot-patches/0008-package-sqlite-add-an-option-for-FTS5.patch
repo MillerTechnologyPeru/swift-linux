@@ -1,0 +1,51 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:27 -0500
+Subject: [PATCH] package/sqlite: add an option for FTS5
+
+sqlite's autosetup configure takes --fts5 alongside --fts3, but only the
+latter had a Buildroot option. tinysparql requires FTS5 and refuses to
+build against an SQLite without it:
+
+    ERROR: SQLite has no builtin FTS5.
+
+Add BR2_PACKAGE_SQLITE_ENABLE_FTS5, mirroring the FTS3 option.
+---
+ package/sqlite/Config.in | 8 ++++++++
+ package/sqlite/sqlite.mk | 4 ++++
+ 2 files changed, 12 insertions(+)
+
+diff --git a/package/sqlite/Config.in b/package/sqlite/Config.in
+index c649267040..a7a05cbb59 100644
+--- a/package/sqlite/Config.in
++++ b/package/sqlite/Config.in
+@@ -30,6 +30,14 @@ config BR2_PACKAGE_SQLITE_ENABLE_FTS3
+ 	  http://www.sqlite.org/amalgamation.html), version 3 of the
+ 	  full-text search engine is added to the build automatically.
+ 
++config BR2_PACKAGE_SQLITE_ENABLE_FTS5
++	bool "Enable version 5 of the full-text search engine"
++	help
++	  Build the FTS5 full-text search extension into SQLite.
++	  It is what tinysparql (the Tracker SPARQL database used by
++	  GNOME's file search) requires; it refuses to build against
++	  an SQLite that lacks it.
++
+ config BR2_PACKAGE_SQLITE_ENABLE_RTREE
+ 	bool "Enable the RTREE extension for SQLite"
+ 	help
+diff --git a/package/sqlite/sqlite.mk b/package/sqlite/sqlite.mk
+index 3e13ff40c4..967b027b0f 100644
+--- a/package/sqlite/sqlite.mk
++++ b/package/sqlite/sqlite.mk
+@@ -64,6 +64,10 @@ ifeq ($(BR2_PACKAGE_SQLITE_ENABLE_FTS3),y)
+ SQLITE_CONF_OPTS += --fts3
+ endif
+ 
++ifeq ($(BR2_PACKAGE_SQLITE_ENABLE_FTS5),y)
++SQLITE_CONF_OPTS += --fts5
++endif
++
+ ifeq ($(BR2_STATIC_LIBS),y)
+ SQLITE_CONF_OPTS += --disable-shared
+ endif
