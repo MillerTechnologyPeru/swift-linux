@@ -1,0 +1,15 @@
+[Desktop Entry]
+# VLC from Flathub: the first launch installs it (flathub-run), and after
+# that Flatpak's own org.videolan.VLC.desktop, found earlier in
+# XDG_DATA_DIRS, replaces this one. See post-build.sh for why the image's
+# VLC has no entry of its own.
+Type=Application
+Name=VLC media player
+GenericName=Media player
+Comment=Read, capture, broadcast your multimedia streams
+Icon=vlc
+TryExec=/usr/bin/flatpak
+Exec=/usr/bin/flathub-run org.videolan.VLC %U
+Terminal=false
+Categories=AudioVideo;Player;Recorder;
+Keywords=Player;Capture;DVD;Audio;Video;Server;Broadcast;
