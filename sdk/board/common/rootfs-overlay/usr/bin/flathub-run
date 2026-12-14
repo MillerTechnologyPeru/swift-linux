@@ -1,0 +1,54 @@
+#!/bin/sh
+# Run an app from Flathub, installing it the first time: the image offers
+# some apps (VLC) from Flathub instead of building them, and their desktop
+# entries run this.
+#
+#   flathub-run <app-id> [arguments for the app...]
+#
+# The app installs for the user, from the user's own flathub remote, which
+# is added if it's missing, so no password is asked. Started from a dock or
+# menu there's no terminal to show the download in, so the install runs in
+# foot where foot is installed. Once the app is installed, Flatpak's own
+# desktop entry, earlier in XDG_DATA_DIRS, takes the image's place.
+
+FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
+
+install_app() {
+	echo "Installing $1 from Flathub. This happens only the first time."
+	flatpak remote-add --user --if-not-exists flathub "${FLATHUB}" &&
+	flatpak install --user -y --noninteractive flathub "$1"
+}
+
+# The install, in the terminal started below.
+if [ "$1" = --install ]; then
+	install_app "$2"
+	rc=$?
+	if [ "${rc}" -ne 0 ]; then
+		printf '\nThe install failed. Press Enter to close. '
+		read -r _
+	fi
+	exit "${rc}"
+fi
+
+if [ $# -lt 1 ]; then
+	echo "usage: flathub-run <app-id> [arguments...]" >&2
+	exit 2
+fi
+id=$1
+shift
+
+if ! command -v flatpak >/dev/null 2>&1; then
+	echo "flathub-run: this image has no Flatpak to install ${id} with" >&2
+	exit 1
+fi
+
+if ! flatpak info "${id}" >/dev/null 2>&1; then
+	if [ -t 1 ] || ! command -v foot >/dev/null 2>&1; then
+		install_app "${id}"
+	else
+		foot --title "Installing from Flathub" "$0" --install "${id}"
+	fi
+	flatpak info "${id}" >/dev/null 2>&1 || exit 1
+fi
+
+exec flatpak run "${id}" "$@"
