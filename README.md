@@ -150,7 +150,7 @@ Files lists each bundle by the app's name and starts it when it's opened.
 | `sdk/defconfig/gpu/` | GPU capabilities: `virgl`, `freedreno`, `panfrost`, `radeonsi`, `x86-desktop`. |
 | `sdk/board/<target>/` | One directory per board: `board.config`, kernel fragment, overlays, patches. |
 | `sdk/board/common/` | Overlay, users and post-build scripts shared by every board. |
-| `buildroot/` | Submodule: the [Buildroot](https://github.com/MillerTechnologyPeru/buildroot) fork the images are built from. |
+| `buildroot/` | Submodule: upstream [Buildroot](https://github.com/buildroot/buildroot), which the images are built from with `buildroot-patches/` applied (`util/prepare-buildroot.sh`). |
 | `swift/` | Submodule: [buildroot-swift](https://github.com/MillerTechnologyPeru/buildroot-swift), the Swift toolchain and runtime packages. |
 | `ports/` | Submodule: [buildroot-ports](https://github.com/MillerTechnologyPeru/buildroot-ports) - sway, EmulationStation + RetroArch + cores, gmenu2x, the XFCE and GNOME stacks, gtk4/libadwaita, elogind, SDL3, box64/box86, steam, … |
 | `external/` | This distribution's own `BR2_EXTERNAL` packages: the initramfs, board firmware, the kernel filesystem support (`image-storage`), storage/automount and board daemons. |
