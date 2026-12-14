@@ -10,8 +10,9 @@
 # parallel; per-track logs go to $OUTPUT_BASE/<arch>-image.log.
 #
 # Environment:
-#   BUILDROOT           Buildroot source tree (default: <repo>/buildroot,
-#                       the buildroot submodule)
+#   BUILDROOT           Buildroot source tree (default: <repo>/.buildroot,
+#                       the buildroot submodule with buildroot-patches
+#                       applied, made by util/prepare-buildroot.sh)
 #   BR2_EXTERNAL_SWIFT  buildroot-swift external (default: <repo>/swift)
 #   BR2_EXTERNAL_PORTS  buildroot-ports external (default: <repo>/ports)
 #   OUTPUT_BASE         where per-build output dirs go
@@ -28,8 +29,9 @@
 #   NO_LIB32=1          skip the 32-bit companion (no /usr/lib32, no box86)
 #   LIB32_ROOT          use an already-built companion target/ tree instead of
 #                       building one (its toolchain lives in another container)
-#   DL_DIR              override the Buildroot download dir (default: buildroot's
-#                       own $(TOPDIR)/dl, already shared across arches)
+#   DL_DIR              override the Buildroot download dir (default: Buildroot's
+#                       own $(TOPDIR)/dl, which links to the submodule's dl,
+#                       already shared across arches)
 #   CCACHE_DIR          compiler cache dir (default: $OUTPUT_BASE/ccache)
 #   PARALLEL_BUILD=1    per-package build dirs + parallel top-level build
 #   CCACHE=1            enable the compiler cache
@@ -40,8 +42,13 @@ set -u
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Buildroot and both BR2_EXTERNAL trees are submodules of this repo; each can
-# still be overridden, which is how CI reuses the container's prebuilt copies.
-BUILDROOT="${BUILDROOT:-$REPO_DIR/buildroot}"
+# still be overridden. Buildroot is upstream's, built with the patches in
+# buildroot-patches applied: util/prepare-buildroot.sh makes that tree, in
+# .buildroot, and is cheap when it is already made.
+if [ -z "${BUILDROOT:-}" ]; then
+	BUILDROOT=$("$REPO_DIR/util/prepare-buildroot.sh") || {
+		echo "build-images: could not prepare Buildroot" >&2; exit 1; }
+fi
 BR2_EXTERNAL_SWIFT="${BR2_EXTERNAL_SWIFT:-$REPO_DIR/swift}"
 BR2_EXTERNAL_PORTS="${BR2_EXTERNAL_PORTS:-$REPO_DIR/ports}"
 OUTPUT_BASE="${OUTPUT_BASE:-$REPO_DIR/output}"
@@ -82,6 +89,66 @@ submodule_hint="run: git submodule update --init"
 [ -f "$BR2_EXTERNAL_PORTS/Config.in" ] || die "buildroot-ports external not found: $BR2_EXTERNAL_PORTS ($submodule_hint)"
 [ -x "$GENERATE" ]          || die "generate-config.sh not found/executable"
 mkdir -p "$OUTPUT_BASE"
+
+# The packages a patch in buildroot-patches changes, by the directories of
+# the files it touches; "-" for Buildroot's own infrastructure, such as
+# pkg-meson.mk, which every package is built with. The menus, package/
+# Config.in, are left out: they change what can be chosen, not how anything
+# builds.
+series_packages() {
+	sed -n -e 's|^+++ b/package/||p' -e 's|^--- a/package/||p' "$1" | sort -u |
+	while read -r f; do
+		case $f in
+		Config.in|Config.in.host) ;;
+		*/*) basename "$(dirname "$f")" ;;
+		*)   echo - ;;
+		esac
+	done | sort -u | tr '\n' ' '
+}
+
+# series_rebuild <output-dir> <stamp-dir>
+# Re-extracts the packages a buildroot-patches patch changes when the patch
+# changes, appears where one was recorded or goes away: Buildroot's .mk files
+# shape a package's build only when it is built, so a tree that already built
+# it keeps the old recipe. As for the package patches, a patch first seen is
+# only recorded. Each stamp holds the patch's digest and the packages it
+# names, so a patch that is removed can still say what to rebuild.
+series_rebuild() {
+	local out="$1" stampdir="$2" p s name digest prev pkgs pkg t
+	rebuild_pkgs() {
+		for pkg in $2; do
+			if [ "$pkg" = - ]; then
+				echo "[br_build] $1 changes Buildroot itself: what is built keeps the old version until rebuilt (rebuild= or clean)"
+				continue
+			fi
+			for t in "$pkg" "host-$pkg"; do
+				make -C "$BUILDROOT" O="$out" BR2_EXTERNAL="$EXTERNALS" $DL_OPT \
+					-n "$t-dirclean" >/dev/null 2>&1 || continue
+				echo "[br_build] $1 changed - re-extracting $t"
+				make -C "$BUILDROOT" O="$out" BR2_EXTERNAL="$EXTERNALS" $DL_OPT \
+					"$t-dirclean" >/dev/null || return 1
+			done
+		done
+	}
+	for p in "$REPO_DIR"/buildroot-patches/*.patch; do
+		[ -e "$p" ] || continue
+		name=$(basename "$p")
+		digest=$(sha256sum < "$p" | cut -d' ' -f1)
+		pkgs=$(series_packages "$p")
+		prev=$(head -1 "$stampdir/series--$name" 2>/dev/null || true)
+		if [ -n "$prev" ] && [ "$prev" != "$digest" ]; then
+			rebuild_pkgs "$name" "$pkgs" || return 1
+		fi
+		printf '%s\n%s\n' "$digest" "$pkgs" > "$stampdir/series--$name"
+	done
+	for s in "$stampdir"/series--*; do
+		[ -e "$s" ] || continue
+		name=${s##*/series--}
+		[ -e "$REPO_DIR/buildroot-patches/$name" ] && continue
+		rebuild_pkgs "$name" "$(sed -n 2p "$s")" || return 1
+		rm -f "$s"
+	done
+}
 
 # make_defconfig <profile> <arch> <output-file>
 # Runs generate-config.sh and, when SKIP_SWIFT is set, drops the swift
@@ -284,16 +351,11 @@ br_build() {
 	# way, so a patch added there is no more self-applying than one added to a
 	# ports package. Watching only ports would have left libical's gir fix
 	# unapplied on every tree that already had it extracted.
-	#
-	# The fork's own package directories are walked too, for the patches it
-	# carries on Buildroot's packages. WenQuanYi's fontconfig fix went there
-	# and sat unapplied on a tree that had extracted the package that morning.
 	local stampdir="$out/.ports-patch-stamps" pdir pname stamp digest prev
 	mkdir -p "$stampdir" 2>/dev/null || true
 	if [ -d "$stampdir" ]; then
 		for pdir in "$BR2_EXTERNAL_PORTS"/package/*/*/ \
-			    "$REPO_DIR"/external/patches/packages/*/ \
-			    "$BUILDROOT"/package/*/; do
+			    "$REPO_DIR"/external/patches/packages/*/; do
 			# The glob for a directory that does not exist comes back
 			# unexpanded; there is nothing to digest in that case.
 			[ -d "$pdir" ] || continue
@@ -315,7 +377,6 @@ br_build() {
 			# same commit.
 			case $pdir in
 			"$REPO_DIR"/external/patches/*) stamp="global--$pname" ;;
-			"$BUILDROOT"/package/*)         stamp="buildroot--$pname" ;;
 			*)                              stamp="$pname" ;;
 			esac
 			digest=$(cat "$pdir"*.patch 2>/dev/null | sha256sum | cut -d' ' -f1)
@@ -327,6 +388,7 @@ br_build() {
 			fi
 			printf '%s\n' "$digest" > "$stampdir/$stamp"
 		done
+		series_rebuild "$out" "$stampdir" || return 1
 	fi
 	# Clear the linker configuration the lib32 merge leaves behind, or an
 	# incremental build stops before it gets anywhere:
