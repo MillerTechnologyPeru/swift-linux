@@ -1,8 +1,9 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:29 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Thu, 3 Dec 2026 09:53:40 -0500
 Subject: [PATCH] package/x11r7/xdriver_xf86-video-ati: allow 32-bit PowerPC
 
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/x11r7/xdriver_xf86-video-ati/Config.in | 5 +++--
  1 file changed, 3 insertions(+), 2 deletions(-)

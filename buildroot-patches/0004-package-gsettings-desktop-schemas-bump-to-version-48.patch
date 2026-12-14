@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:26 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Mon, 17 Aug 2026 22:52:44 -0400
 Subject: [PATCH] package/gsettings-desktop-schemas: bump to version 48.0
 
 gnome-settings-daemon 47 requires >= 46.beta:
@@ -12,6 +12,8 @@ While here, build the introspection data when gobject-introspection is
 enabled instead of forcing it off: gnome-desktop's own gir includes
 GDesktopEnums-3.0.gir, so without it that package cannot build its
 introspection either.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  .../gsettings-desktop-schemas.hash                       | 4 ++--
  .../gsettings-desktop-schemas.mk                         | 9 +++++++--

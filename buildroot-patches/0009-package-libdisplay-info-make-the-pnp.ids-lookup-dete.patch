@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:27 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Wed, 19 Aug 2026 15:39:51 -0400
 Subject: [PATCH] package/libdisplay-info: make the pnp.ids lookup
  deterministic
 
@@ -18,6 +18,8 @@ into HOST_DIR, and depend on it, so the native lookup always answers.
 
 The target hwdata dependency stays: it is what puts the ids on the
 target for everything else.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/hwdata/hwdata.mk                   | 26 ++++++++++++++++++++++
  package/libdisplay-info/libdisplay-info.mk | 11 ++++++++-

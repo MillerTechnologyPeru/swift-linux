@@ -1,9 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:29 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 11 Dec 2026 08:43:15 -0500
 Subject: [PATCH] package/gobject-introspection: put host libraries first for
  the scanner
 
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/gobject-introspection/g-ir-scanner.in | 12 ++++++++++++
  1 file changed, 12 insertions(+)

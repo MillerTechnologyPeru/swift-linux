@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:28 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Tue, 25 Aug 2026 09:57:59 -0400
 Subject: [PATCH] package/ffmpeg: say whether Vulkan is wanted
 
 Nothing declares Vulkan here, so configure decides by looking, and what it
@@ -19,6 +19,8 @@ is 32 bits the initialiser is a type error rather than a warning:
 Pass the flag either way, and enable it only on 64-bit with both the
 headers and the loader selected, so a 32-bit build does not depend on an
 ordering that happens to save it.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/ffmpeg/ffmpeg.mk | 21 +++++++++++++++++++++
  1 file changed, 21 insertions(+)

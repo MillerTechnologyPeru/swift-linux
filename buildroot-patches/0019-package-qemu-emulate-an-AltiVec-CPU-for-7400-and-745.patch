@@ -1,9 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:29 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 4 Dec 2026 22:54:48 -0500
 Subject: [PATCH] package/qemu: emulate an AltiVec CPU for 7400 and 7450 user
  mode
 
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/qemu/Config.in.host | 3 +++
  1 file changed, 3 insertions(+)

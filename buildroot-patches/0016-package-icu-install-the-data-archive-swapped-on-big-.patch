@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:28 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Mon, 30 Nov 2026 19:45:26 -0500
 Subject: [PATCH] package/icu: install the data archive, swapped, on big-endian
  targets
 
@@ -26,6 +26,8 @@ files in /usr/share/icu are removed.
 Tested on an iBook G4 (32-bit PowerPC): with the stub and the swapped
 archive, uloc_getDisplayName("fr_FR", "en") gives "French (France)" and
 udat_format() gives "Thursday, January 1, 1970".
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/icu/icu.mk | 24 +++++++++++++++++++++++-
  1 file changed, 23 insertions(+), 1 deletion(-)

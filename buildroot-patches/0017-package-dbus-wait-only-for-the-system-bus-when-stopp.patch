@@ -1,12 +1,14 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:28 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Wed, 2 Dec 2026 16:37:11 -0500
 Subject: [PATCH] package/dbus: wait only for the system bus when stopping it
 
 The daemon removes its pidfile as it exits, and OpenRC's start-stop-daemon,
 given a missing pidfile, matches any /usr/bin/dbus-daemon: with a session
 bus running, the wait after stopping never ended and shutdown hung there.
 Wait while the pidfile exists, for the dbus user's daemon only.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/dbus/S30dbus-daemon | 7 +++++--
  1 file changed, 5 insertions(+), 2 deletions(-)

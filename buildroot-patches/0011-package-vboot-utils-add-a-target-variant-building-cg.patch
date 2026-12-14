@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:27 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 21 Aug 2026 16:18:37 -0400
 Subject: [PATCH] package/vboot-utils: add a target variant building cgpt
 
 The package builds for the host only. Its own comment says why that is not
@@ -23,6 +23,8 @@ x86_64 left alone), so Buildroot's own value is handed over unchanged.
 
 The host package keeps its Config.in.host; the target one gets a Config.in in
 the same menu as the other partitioning tools.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/Config.in                  |  1 +
  package/vboot-utils/Config.in      | 16 ++++++++++++++

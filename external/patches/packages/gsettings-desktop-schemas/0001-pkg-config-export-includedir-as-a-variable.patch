@@ -1,4 +1,4 @@
-From: swift-linux
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
 Subject: [PATCH] pkg-config: export includedir as a variable
 
 The .pc file already substitutes @includedir@ into Cflags, but exposes
@@ -18,6 +18,7 @@ they actually want.
 
 Upstream: not yet submitted, will go to
 https://gitlab.gnome.org/GNOME/gsettings-desktop-schemas/-/merge_requests
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 --- a/gsettings-desktop-schemas.pc.in
 +++ b/gsettings-desktop-schemas.pc.in
 @@ -1,4 +1,5 @@

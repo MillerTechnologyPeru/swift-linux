@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
 Date: Wed, 2 Dec 2026 07:45:00 +0000
 Subject: [PATCH] common_power.h: mark the stack non-executable on Linux
 
@@ -12,6 +12,7 @@ shared object requires").
 Emit the note in those EPILOGUEs too, as the ELFv1 one does.
 
 Upstream: not yet submitted
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  common_power.h | 8 ++++++--
  1 file changed, 6 insertions(+), 2 deletions(-)

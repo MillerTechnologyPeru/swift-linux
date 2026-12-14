@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:26 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Sun, 16 Aug 2026 13:41:32 -0400
 Subject: [PATCH] package/sdl3: add ALSA and test program options, follow dbus
 
 SDL_ALSA had no option at all, so whether the ALSA audio driver was
@@ -20,6 +20,8 @@ Finally, name the backends that were left unset - OSS, JACK, sndio,
 PipeWire, RPI - and turn the examples off. SDL probes for each of these
 and builds against whatever it finds, so leaving them out makes the
 result depend on which unrelated packages are enabled.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/sdl3/Config.in | 15 +++++++++++++++
  package/sdl3/sdl3.mk   | 38 +++++++++++++++++++++++++++++++++++++-

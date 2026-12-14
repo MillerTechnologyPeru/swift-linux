@@ -1,9 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:28 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Wed, 25 Nov 2026 02:42:54 -0500
 Subject: [PATCH] package/openblas: build the generic target for generic x86
  CPUs
 
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/openblas/Config.in   | 5 +++++
  package/openblas/openblas.mk | 6 ++++++

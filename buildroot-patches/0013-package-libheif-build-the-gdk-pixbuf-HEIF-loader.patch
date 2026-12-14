@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:28 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Thu, 27 Aug 2026 14:24:08 -0400
 Subject: [PATCH] package/libheif: build the gdk-pixbuf HEIF loader
 
 libheif could decode a HEIC file and GTK could not open one. The
@@ -41,6 +41,8 @@ cache without such a dependency, but only because something else pulls
 host-librsvg in first; that is luck, and the same luck was already spent
 once on ffmpeg's vulkan support, which configured differently depending
 on whether vulkan-headers happened to land before it.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/gdk-pixbuf/gdk-pixbuf.mk | 14 ++++++++
  package/libheif/libheif.mk       | 55 +++++++++++++++++++++++++++++++-

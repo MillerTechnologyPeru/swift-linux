@@ -1,9 +1,10 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:29 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 11 Dec 2026 09:34:30 -0500
 Subject: [PATCH] package/libglib2: give qemu the host libraries in the
  introspection wrapper
 
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/libglib2/libglib2-qemu-wrapper.in | 18 ++++++++++++++++--
  1 file changed, 16 insertions(+), 2 deletions(-)

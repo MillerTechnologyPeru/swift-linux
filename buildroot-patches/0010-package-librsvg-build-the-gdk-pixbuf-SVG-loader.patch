@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:27 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 21 Aug 2026 09:12:37 -0400
 Subject: [PATCH] package/librsvg: build the gdk-pixbuf SVG loader
 
 gdk-pixbuf generates the target's loaders.cache from the loaders present in
@@ -37,6 +37,8 @@ Pass the path the loader actually lives at for both installs. The cache file
 the same Makefile would rewrite needs no such treatment: its install-data-hook
 is already skipped when cross compiling, and gdk-pixbuf builds the target's
 loaders.cache itself.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/librsvg/librsvg.mk | 38 +++++++++++++++++++++++++++++++++++++-
  1 file changed, 37 insertions(+), 1 deletion(-)

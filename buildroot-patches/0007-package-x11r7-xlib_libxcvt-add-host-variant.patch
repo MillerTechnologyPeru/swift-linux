@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: swift-linux
-Date: Mon, 14 Dec 2026 14:30:27 -0500
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Tue, 18 Aug 2026 11:45:49 -0400
 Subject: [PATCH] package/x11r7/xlib_libxcvt: add host variant
 
 For the cvt program. mutter's native backend runs it at build time,
@@ -12,6 +12,8 @@ display modes it compiles in:
 
 The script calls cvt by name from PATH, so the copy has to be one that
 runs on the build machine.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 ---
  package/x11r7/xlib_libxcvt/xlib_libxcvt.mk | 4 ++++
  1 file changed, 4 insertions(+)

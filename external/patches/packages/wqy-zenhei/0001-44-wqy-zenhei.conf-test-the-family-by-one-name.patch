@@ -1,4 +1,4 @@
-From: swift-linux
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
 Subject: [PATCH] 44-wqy-zenhei.conf: test the family by one name
 
 fontconfig reads every rule in conf.avail, enabled or not, and warns
