@@ -1,4 +1,4 @@
-From: Alsey Coleman Miller <alseycmiller@gmail.com>
+From: swift-linux
 Subject: [PATCH] stdafx.h: include stdint.h when config.h is not available
 
 stdafx.h guards its <stdint.h> include on HAVE_STDINT_H, which comes from
@@ -18,7 +18,6 @@ stdint.h is C99 and C++11; there is no target here that installs this
 header and lacks it.
 
 Upstream: https://github.com/Konstanty/libmodplug/issues
-Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
 
 --- a/src/libmodplug/stdafx.h
 +++ b/src/libmodplug/stdafx.h
