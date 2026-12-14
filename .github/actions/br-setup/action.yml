@@ -162,8 +162,8 @@ runs:
           exit 1
         fi
 
-    # Everything the build compiles comes from this repo's submodules - the
-    # patched Buildroot fork, the buildroot-swift external and the ports
+    # Everything the build compiles comes from this repo's submodules -
+    # upstream Buildroot, the buildroot-swift external and the ports
     # external - not from the image, which supplies only the environment.
     # Non-recursive on purpose: the swift submodule's own buildroot pointer is
     # redundant with the top-level one.
@@ -178,6 +178,16 @@ runs:
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
         git -C "$GITHUB_WORKSPACE" submodule update --init --depth 1 buildroot swift ports
 
+    # The Buildroot every job builds with: the submodule's upstream commit
+    # with buildroot-patches applied, in .buildroot. A patch that no longer
+    # applies stops the job here, naming it, rather than hours into a build.
+    - name: Prepare Buildroot
+      shell: bash
+      run: |
+        set -eu
+        B=$("$GITHUB_WORKSPACE/util/prepare-buildroot.sh")
+        echo "BR_B=$B" >> "$GITHUB_ENV"
+
     # Idempotent: re-running defconfig on an existing tree regenerates the same
     # .config, which is what lets each job in the chain pick the tree up where
     # the previous one left it.
@@ -190,7 +200,7 @@ runs:
       shell: bash
       run: |
         set -eu
-        B="$GITHUB_WORKSPACE/buildroot"
+        B="$GITHUB_WORKSPACE/.buildroot"
         O="${{ inputs.output-dir }}"
         EXT="$GITHUB_WORKSPACE/swift:$GITHUB_WORKSPACE/ports:$GITHUB_WORKSPACE/external"
         "$GITHUB_WORKSPACE/generate-config.sh" \
