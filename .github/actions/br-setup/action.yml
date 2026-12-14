@@ -177,6 +177,9 @@ runs:
         set -eu
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
         git -C "$GITHUB_WORKSPACE" submodule update --init --depth 1 buildroot swift ports
+        # prepare-buildroot.sh reads the buildroot submodule's own repository,
+        # which the workspace's exemption does not cover.
+        git config --global --add safe.directory "$GITHUB_WORKSPACE/buildroot"
 
     # The Buildroot every job builds with: the submodule's upstream commit
     # with buildroot-patches applied, in .buildroot. A patch that no longer
