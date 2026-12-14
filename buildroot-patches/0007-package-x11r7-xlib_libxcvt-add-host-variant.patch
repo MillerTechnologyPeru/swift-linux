@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:27 -0500
+Subject: [PATCH] package/x11r7/xlib_libxcvt: add host variant
+
+For the cvt program. mutter's native backend runs it at build time,
+through src/backends/native/gen-default-modes.py, to compute the default
+display modes it compiles in:
+
+    src/meson.build:1005:8: ERROR: Program 'cvt' not found or not
+    executable
+
+The script calls cvt by name from PATH, so the copy has to be one that
+runs on the build machine.
+---
+ package/x11r7/xlib_libxcvt/xlib_libxcvt.mk | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk b/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
+index 428553a19d..b9ffa319c1 100644
+--- a/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
++++ b/package/x11r7/xlib_libxcvt/xlib_libxcvt.mk
+@@ -12,3 +12,7 @@ XLIB_LIBXCVT_LICENSE_FILES = COPYING
+ XLIB_LIBXCVT_INSTALL_STAGING = YES
+ 
+ $(eval $(meson-package))
++# The host variant is for the cvt program: mutter's native backend runs it
++# at build time, through gen-default-modes.py, to compute the default
++# display modes it compiles in.
++$(eval $(host-meson-package))
