@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:29 -0500
+Subject: [PATCH] package/gobject-introspection: put host libraries first for
+ the scanner
+
+---
+ package/gobject-introspection/g-ir-scanner.in | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/package/gobject-introspection/g-ir-scanner.in b/package/gobject-introspection/g-ir-scanner.in
+index 013eb15700..69be55be01 100644
+--- a/package/gobject-introspection/g-ir-scanner.in
++++ b/package/gobject-introspection/g-ir-scanner.in
+@@ -15,6 +15,18 @@ export LDFLAGS="${LDFLAGS:-@TARGET_LDFLAGS@}"
+ 
+ export GI_SCANNER_DISABLE_CACHE=1
+ 
++# The scanner is a host Python program whose _giscanner module links the host
++# libglib2. Meson runs it with the package's own build directories in
++# LD_LIBRARY_PATH, and when the target is the build machine's architecture
++# the loader takes the target libglib2 from there instead - which, built
++# against a newer glibc than the build machine's, fails to load:
++#
++#   ImportError: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.43' not
++#   found (required by .../buildroot-build/glib/libglib-2.0.so.0)
++#
++# Put the host libraries first. The target programs the scanner runs go
++# through g-ir-scanner-qemuwrapper, which sets its own library path.
++LD_LIBRARY_PATH="${HOST_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+ "${HOST_DIR}"/bin/g-ir-scanner \
+     --lib-dirs-envvar=GIR_EXTRA_LIBS_PATH \
+     --use-binary-wrapper="$(dirname "$0")"/g-ir-scanner-qemuwrapper \
