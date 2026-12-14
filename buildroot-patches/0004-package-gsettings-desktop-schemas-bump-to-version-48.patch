@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:26 -0500
+Subject: [PATCH] package/gsettings-desktop-schemas: bump to version 48.0
+
+gnome-settings-daemon 47 requires >= 46.beta:
+
+    Invalid version, need 'gsettings-desktop-schemas' ['>= 46.beta']
+    found '45.0'.
+
+While here, build the introspection data when gobject-introspection is
+enabled instead of forcing it off: gnome-desktop's own gir includes
+GDesktopEnums-3.0.gir, so without it that package cannot build its
+introspection either.
+---
+ .../gsettings-desktop-schemas.hash                       | 4 ++--
+ .../gsettings-desktop-schemas.mk                         | 9 +++++++--
+ 2 files changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
+index 0d80c87e06..ed809cacd7 100644
+--- a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
++++ b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.hash
+@@ -1,5 +1,5 @@
+-# From https://download.gnome.org/sources/gsettings-desktop-schemas/45/gsettings-desktop-schemas-45.0.sha256sum
+-sha256  365c8d04daf79b38c8b3dc9626349a024f9e4befdd31fede74b42f7a9fbe0ae2  gsettings-desktop-schemas-45.0.tar.xz
++# From https://download.gnome.org/sources/gsettings-desktop-schemas/48/gsettings-desktop-schemas-48.0.sha256sum
++sha256  e68f155813bf18f865a8b2c8e9d473588b6ccadcafbb666ab788857c6c2d1bd3  gsettings-desktop-schemas-48.0.tar.xz
+ 
+ # Hash for license file
+ sha256  dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551  COPYING
+diff --git a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
+index b47097b9fe..fe87cb251e 100644
+--- a/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
++++ b/package/gsettings-desktop-schemas/gsettings-desktop-schemas.mk
+@@ -4,7 +4,7 @@
+ #
+ ################################################################################
+ 
+-GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR = 45
++GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR = 48
+ GSETTINGS_DESKTOP_SCHEMAS_VERSION = $(GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR).0
+ GSETTINGS_DESKTOP_SCHEMAS_SOURCE = gsettings-desktop-schemas-$(GSETTINGS_DESKTOP_SCHEMAS_VERSION).tar.xz
+ GSETTINGS_DESKTOP_SCHEMAS_SITE = https://download.gnome.org/sources/gsettings-desktop-schemas/$(GSETTINGS_DESKTOP_SCHEMAS_VERSION_MAJOR)
+@@ -12,6 +12,11 @@ GSETTINGS_DESKTOP_SCHEMAS_INSTALL_STAGING = YES
+ GSETTINGS_DESKTOP_SCHEMAS_DEPENDENCIES = host-pkgconf libglib2
+ GSETTINGS_DESKTOP_SCHEMAS_LICENSE = LGPL-2.1+
+ GSETTINGS_DESKTOP_SCHEMAS_LICENSE_FILES = COPYING
+-GSETTINGS_DESKTOP_SCHEMAS_CONF_OPTS = -Dintrospection=false
++ifeq ($(BR2_PACKAGE_GOBJECT_INTROSPECTION),y)
++GSETTINGS_DESKTOP_SCHEMAS_DEPENDENCIES += gobject-introspection
++GSETTINGS_DESKTOP_SCHEMAS_CONF_OPTS += -Dintrospection=true
++else
++GSETTINGS_DESKTOP_SCHEMAS_CONF_OPTS += -Dintrospection=false
++endif
+ 
+ $(eval $(meson-package))
