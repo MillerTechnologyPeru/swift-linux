@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:29 -0500
+Subject: [PATCH] package/libglib2: give qemu the host libraries in the
+ introspection wrapper
+
+---
+ package/libglib2/libglib2-qemu-wrapper.in | 18 ++++++++++++++++--
+ 1 file changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/package/libglib2/libglib2-qemu-wrapper.in b/package/libglib2/libglib2-qemu-wrapper.in
+index 7bfbd2eceb..a98badd319 100644
+--- a/package/libglib2/libglib2-qemu-wrapper.in
++++ b/package/libglib2/libglib2-qemu-wrapper.in
+@@ -1,9 +1,23 @@
+ #!/usr/bin/env sh
+ 
++# qemu-user is a host program that links the host libglib2, and meson runs
++# this wrapper with glib's own build directories in LD_LIBRARY_PATH. When the
++# target is the build machine's architecture, the host loader would hand qemu
++# the target libglib2 from there, which, built against a newer glibc than the
++# build machine's, fails to load:
++#
++#   qemu-x86_64: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.43' not
++#   found (required by .../buildroot-build/glib/libglib-2.0.so.0)
++#
++# So qemu itself gets the host libraries, and the build directories go to the
++# target program instead, ahead of staging, so it runs against the glib just
++# built rather than an older one a previous build left in staging.
++#
+ # Pass -r to qemu-user as to trick glibc into not erroring out if the host kernel
+ # is older than the target kernel.
+-exec @QEMU_USER@ -r @TOOLCHAIN_HEADERS_VERSION@ \
++exec env LD_LIBRARY_PATH="${HOST_DIR}/lib" \
++   @QEMU_USER@ -r @TOOLCHAIN_HEADERS_VERSION@ \
+     @QEMU_USERMODE_ARGS@ \
+    -L "${STAGING_DIR}/" \
+-   -E LD_LIBRARY_PATH="${STAGING_DIR}/lib:${STAGING_DIR}/usr/lib/" \
++   -E LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}${STAGING_DIR}/lib:${STAGING_DIR}/usr/lib/" \
+    "$@"
