@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:26 -0500
+Subject: [PATCH] package/pkg-meson.mk: give target packages a native file
+
+A meson package that declares dependency(..., native: true) - to build a
+helper it runs during its own build - has meson look the dependency up
+for the build machine. Buildroot only passes a cross file, so meson
+takes the build machine's pkg-config settings from the environment, and
+the environment a target package configures in carries the target's
+PKG_CONFIG_SYSROOT_DIR and PKG_CONFIG_LIBDIR. The .pc file is found in
+HOST_DIR through -Dbuild.pkg_config_path, but its paths then get the
+target sysroot prepended:
+
+    -I<sysroot>/mnt/br/output/x86_64/host/include/glib-2.0
+    fatal error: glib-object.h: No such file or directory
+
+That is how gnome-settings-daemon's gsd-power-enums-update fails to
+compile.
+
+Write a native file beside the cross file naming the host pkg-config,
+sys_root = '/' and the host pkgconfig dirs, so build-machine lookups
+answer with build-machine paths. Reproduced and confirmed on a scratch
+project: without the file the native glib-2.0 resolves under the target
+sysroot, with it under HOST_DIR.
+---
+ package/pkg-meson.mk | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/package/pkg-meson.mk b/package/pkg-meson.mk
+index f2efbae2eb..a243d9c490 100644
+--- a/package/pkg-meson.mk
++++ b/package/pkg-meson.mk
+@@ -153,6 +153,13 @@ define $(2)_CONFIGURE_CMDS
+ 	    -e "/^\[properties\]$$$$/s:$$$$:$$(foreach x,$$($(2)_MESON_EXTRA_PROPERTIES),\n$$(x)):" \
+ 	    $$(call PKG_MESON_CROSSCONFIG_SED,$(2)_CFLAGS,$(2)_CXXFLAGS,$(2)_LDFLAGS,$(2)_FCFLAGS) \
+ 	    > $$($$(PKG)_SRCDIR)/buildroot-build/cross-compilation.conf
++	printf '%s\n' \
++		'[binaries]' \
++		"pkg-config = '$$(PKG_CONFIG_HOST_BINARY)'" \
++		'[properties]' \
++		"sys_root = '/'" \
++		"pkg_config_libdir = '$$(HOST_DIR)/lib/pkgconfig:$$(HOST_DIR)/share/pkgconfig'" \
++		> $$($$(PKG)_SRCDIR)/buildroot-build/native.conf
+ 	PATH=$$(BR_PATH) \
+ 	CC_FOR_BUILD="$$(HOSTCC)" \
+ 	CXX_FOR_BUILD="$$(HOSTCXX)" \
+@@ -163,6 +170,7 @@ define $(2)_CONFIGURE_CMDS
+ 		--default-library=$(PKG_MESON_DEFAULT_LIBRARY) \
+ 		--buildtype=$(if $(BR2_ENABLE_RUNTIME_DEBUG),debug,release) \
+ 		--cross-file=$$($$(PKG)_SRCDIR)/buildroot-build/cross-compilation.conf \
++		--native-file=$$($$(PKG)_SRCDIR)/buildroot-build/native.conf \
+ 		-Db_pie=false \
+ 		-Db_staticpic=$(if $(BR2_m68k_cf),false,true) \
+ 		-Dstrip=false \
