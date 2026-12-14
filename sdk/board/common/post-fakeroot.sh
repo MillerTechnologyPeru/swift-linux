@@ -56,3 +56,13 @@ if [ -f "${TARGET_DIR}/usr/bin/Xorg" ] && [ ! -L "${TARGET_DIR}/usr/bin/Xorg" ];
 	chown 0:0 "${TARGET_DIR}/usr/bin/Xorg"
 	chmod 4755 "${TARGET_DIR}/usr/bin/Xorg"
 fi
+
+# PAM's password helper. A program that checks a password without being root
+# - a lock screen, which runs as the user it locked - has pam_unix run
+# unix_chkpwd to read /etc/shadow for it, and that only works setuid root.
+# Buildroot installs it 0755, so every password failed ("check pass; user
+# unknown") and a locked session could not be unlocked.
+if [ -f "${TARGET_DIR}/usr/sbin/unix_chkpwd" ]; then
+	chown 0:0 "${TARGET_DIR}/usr/sbin/unix_chkpwd"
+	chmod 4755 "${TARGET_DIR}/usr/sbin/unix_chkpwd"
+fi
