@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: swift-linux
+Date: Mon, 14 Dec 2026 14:30:26 -0500
+Subject: [PATCH] package/sdl3_ttf: build plutosvg support when available
+
+Colour emoji fonts store their glyphs as SVG, which SDL3_ttf renders
+through plutosvg. Without it those glyphs are skipped and the rest of
+the font still renders.
+
+plutosvg is packaged in the swift-linux ports tree rather than in
+Buildroot, so BR2_PACKAGE_PLUTOSVG is undefined on a plain Buildroot and
+the branch selects SDLTTF_PLUTOSVG=OFF - the behaviour before this
+commit. Not for upstream until plutosvg and plutovg are packaged there.
+
+The comment said the branch was inert because plutosvg came from the
+ports tree. It is a Buildroot package as of the commit two before this
+one, so say what the option does instead.
+---
+ package/sdl3_ttf/sdl3_ttf.mk | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/package/sdl3_ttf/sdl3_ttf.mk b/package/sdl3_ttf/sdl3_ttf.mk
+index a4ab8f3e90..b79c7ab0bd 100644
+--- a/package/sdl3_ttf/sdl3_ttf.mk
++++ b/package/sdl3_ttf/sdl3_ttf.mk
+@@ -17,7 +17,6 @@ SDL3_TTF_CONF_OPTS = \
+ 	-DSDLTTF_VENDORED=OFF \
+ 	-DSDLTTF_SAMPLES=OFF \
+ 	-DSDLTTF_INSTALL_MAN=OFF \
+-	-DSDLTTF_PLUTOSVG=OFF \
+ 	-DSDLTTF_STRICT=ON
+ 
+ ifeq ($(BR2_PACKAGE_HARFBUZZ),y)
+@@ -27,4 +26,14 @@ else
+ SDL3_TTF_CONF_OPTS += -DSDLTTF_HARFBUZZ=OFF
+ endif
+ 
++# plutosvg renders the SVG glyphs in a colour emoji font, through the
++# FreeType OpenType-SVG hooks. Without it those glyphs are skipped and the
++# rest of the font still renders.
++ifeq ($(BR2_PACKAGE_PLUTOSVG),y)
++SDL3_TTF_DEPENDENCIES += plutosvg
++SDL3_TTF_CONF_OPTS += -DSDLTTF_PLUTOSVG=ON
++else
++SDL3_TTF_CONF_OPTS += -DSDLTTF_PLUTOSVG=OFF
++endif
++
+ $(eval $(cmake-package))
