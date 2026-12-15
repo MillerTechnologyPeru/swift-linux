@@ -473,9 +473,9 @@ start() {
 	# independently backupable, like every other system.
 	mount -o bind "${DATA}/roms/flatpak" /var/lib/flatpak
 
-	# Reflect the installed flatpak applications into the Apps group
-	# (each becomes a generated launch script; see es-flatpak-sync).
-	command -v es-flatpak-sync >/dev/null 2>&1 && es-flatpak-sync || true
+	# Reflect the installed applications into the Apps group (each
+	# becomes a generated launch script; see es-apps-sync).
+	command -v es-apps-sync >/dev/null 2>&1 && es-apps-sync || true
 }
 
 stop() {
