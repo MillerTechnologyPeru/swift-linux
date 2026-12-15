@@ -63,8 +63,12 @@ credentials - a serial console, ssh, or `sudo` - they are:
 Both are defaults meant for development images: change them before a device
 leaves your desk. The user account is in `video`, `input`, `audio`, `tty`,
 `dialout` and `wheel`, which is what lets the compositor reach DRM through
-seatd and games read gamepads directly from evdev. Under QEMU the launchers
-forward ssh to `localhost:2222`.
+seatd and games read gamepads directly from evdev.
+
+The ssh server is off until you turn it on: Secure Shell in Settings, ENABLE
+SSH in EmulationStation's Network Settings, or `sshctl on` from a console. The
+choice is kept on `/data`. Under QEMU the launchers forward ssh to
+`localhost:2222`.
 
 ## Configuration model
 
