@@ -1,0 +1,120 @@
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Subject: [PATCH] Turn sideways panels the right way up, and map built-in
+ touchscreens to them
+
+Many handhelds and tablets carry a panel mounted sideways or upside down
+in the case: the original GPD Win's is a portrait panel in a landscape
+device. The kernel knows which panels are, from its quirk table or the
+firmware, and says so in the connector's "panel orientation" property.
+Cage showed such a panel as mounted, so everything was on its side. Use
+the orientation as the output's transform, as sway does.
+
+A touchscreen that names no output was left mapped to the whole layout,
+so its touches were not turned with the panel and landed in the wrong
+place. Map it to the built-in panel (eDP, LVDS or DSI), as sway does;
+wlr_cursor then turns each touch by the panel's transform. The mapping is
+made when either the touchscreen or the panel appears, whichever is last.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
+---
+--- a/output.c
++++ b/output.c
+@@ -13,17 +13,23 @@
+ 
+ #include <assert.h>
+ #include <stdlib.h>
++#include <string.h>
+ #include <unistd.h>
+ #include <wayland-server-core.h>
+ #include <wlr/backend.h>
+ #include <wlr/backend/wayland.h>
+ #include <wlr/config.h>
++#if WLR_HAS_DRM_BACKEND
++#include <wlr/backend/drm.h>
++#endif
+ #if WLR_HAS_X11_BACKEND
+ #include <wlr/backend/x11.h>
+ #endif
+ #include <wlr/render/swapchain.h>
+ #include <wlr/render/wlr_renderer.h>
+ #include <wlr/types/wlr_compositor.h>
++#include <wlr/types/wlr_cursor.h>
++#include <wlr/types/wlr_touch.h>
+ #include <wlr/types/wlr_data_device.h>
+ #include <wlr/types/wlr_output.h>
+ #include <wlr/types/wlr_output_layout.h>
+@@ -96,6 +102,13 @@
+ 	wlr_output_layout_remove(output->server->output_layout, output->wlr_output);
+ }
+ 
++bool
++output_is_builtin(struct wlr_output *wlr_output)
++{
++	const char *name = wlr_output->name;
++	return strncmp(name, "eDP-", 4) == 0 || strncmp(name, "LVDS-", 5) == 0 || strncmp(name, "DSI-", 4) == 0;
++}
++
+ static void
+ output_enable(struct cg_output *output)
+ {
+@@ -301,6 +314,14 @@
+ 		}
+ 	}
+ 
++#if WLR_HAS_DRM_BACKEND
++	/* A panel mounted sideways or upside down in its case is turned the
++	 * right way up, as the kernel's "panel orientation" property says. */
++	if (wlr_output_is_drm(wlr_output)) {
++		wlr_output_state_set_transform(&state, wlr_drm_connector_get_panel_orientation(wlr_output));
++	}
++#endif
++
+ 	if (server->output_mode == CAGE_MULTI_OUTPUT_MODE_LAST && wl_list_length(&server->outputs) > 1) {
+ 		struct cg_output *next = wl_container_of(output->link.next, next, link);
+ 		output_disable(next);
+@@ -316,6 +337,16 @@
+ 		output_layout_add_auto(output);
+ 	}
+ 
++	/* Touchscreens that name no output are built in, and so is this. */
++	if (output_is_builtin(wlr_output)) {
++		struct cg_touch *touch;
++		wl_list_for_each (touch, &server->seat->touch, link) {
++			if (!touch->touch->output_name) {
++				wlr_cursor_map_input_to_output(server->seat->cursor, &touch->touch->base, wlr_output);
++			}
++		}
++	}
++
+ 	view_position_all(output->server);
+ 	update_output_manager_config(output->server);
+ }
+--- a/output.h
++++ b/output.h
+@@ -26,4 +26,6 @@
+ void handle_new_output(struct wl_listener *listener, void *data);
+ void output_set_window_title(struct cg_output *output, const char *title);
+ 
++bool output_is_builtin(struct wlr_output *wlr_output);
++
+ #endif
+--- a/seat.c
++++ b/seat.c
+@@ -137,6 +137,17 @@
+ static void
+ map_input_device_to_output(struct cg_seat *seat, struct wlr_input_device *device, const char *output_name)
+ {
++	if (!output_name && device->type == WLR_INPUT_DEVICE_TOUCH) {
++		/* A touchscreen that names no output is the built-in panel's,
++		 * and mapping it there turns its touches with the panel. */
++		struct cg_output *output;
++		wl_list_for_each (output, &seat->server->outputs, link) {
++			if (output_is_builtin(output->wlr_output)) {
++				wlr_cursor_map_input_to_output(seat->cursor, device, output->wlr_output);
++				return;
++			}
++		}
++	}
+ 	if (!output_name) {
+ 		wlr_log(WLR_INFO, "Input device %s cannot be mapped to an output device\n", device->name);
+ 		return;
