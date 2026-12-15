@@ -143,6 +143,24 @@ installed while the system runs, as well as the image's own:
 
 Files lists each bundle by the app's name and starts it when it's opened.
 
+## Changing /etc
+
+`/etc` is writable, though the root filesystem isn't. An overlay keeps the
+changes on the data partition, so they last across restarts and updates:
+
+- **A file nobody changed** is the image's, and follows updates.
+- **A file changed on this system** stays as it was changed. Its copy is in
+  `/data/etc/upper`; delete that and restart to get the image's back.
+- **Accounts** are merged at each boot. People, passwords and group members
+  added here stay, while system accounts and their IDs are the image's.
+
+If a change in `/etc` keeps the system from starting, add `etc=image` to the
+kernel's command line to boot without any of them. `/data` is mounted by
+`S15data`, so services that start before it read the image's `/etc`. A
+PowerPC Mac with an HFS+ data partition keeps a read-only `/etc`.
+
+`util/etc-verify.sh` tests this without an image.
+
 ## Layout
 
 | Path | Description |
