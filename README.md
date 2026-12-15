@@ -129,8 +129,10 @@ installed while the system runs, as well as the image's own:
   to the default user. Their desktop entries and icons are in the hidden
   `/data/apps/.exports/share`, which `/etc/profile.d/linux-app.sh` adds to
   `XDG_DATA_DIRS`, ahead of the image's.
-- **The image's own apps** are in `/usr/lib/linux-app`, such as the core apps
-  of the Cacao desktop. At boot, `S15data` puts a shortcut to each one in
+- **The image's own apps** are in `/usr/lib/linux-app`, such as the core
+  apps. Calculator is an AppRuntime guest, which LinuxAppRuntime's runner,
+  `linux-app-host`, in every image, runs; its bundle holds only the image's
+  architecture. At boot, `S15data` puts a shortcut to each one in
   `/data/apps`, a link named `<id>.app`:
   - a shortcut the user deletes stays deleted;
   - an app a newer image adds gets its shortcut on the next boot;
