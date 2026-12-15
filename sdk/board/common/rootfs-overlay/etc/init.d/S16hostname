@@ -19,7 +19,9 @@
 #      tree's model (PowerBook6,7, Anbernic RG35XX H) or, without one, the
 #      DMI product name (OptiPlex 7020). Lenovo keeps the machine type
 #      there (82V6) and the model in the product version (IdeaPad 1
-#      14IAU7), so for Lenovo the version is used.
+#      14IAU7), so for Lenovo the version is used. Some firmware leaves
+#      every field a placeholder ("Default string"); the devices known to
+#      are recognised as the kernel's quirk tables recognise them.
 #
 #   3. The hostname.
 #
@@ -76,6 +78,22 @@ dmi() {
 	esac
 }
 
+# A device whose firmware names nothing, matched on the same fields as the
+# kernel's quirk tables (drm_panel_orientation_quirks.c), and on the
+# hardware only it has, since those fields are a board vendor's defaults.
+known_model() {
+	board_vendor=$(first_line /sys/class/dmi/id/board_vendor)
+	board_name=$(first_line /sys/class/dmi/id/board_name)
+	product_name=$(first_line /sys/class/dmi/id/product_name)
+	# GPD Win: a Cherry Trail handheld with a Goodix touchscreen and a
+	# Kionix accelerometer.
+	if [ "$board_vendor" = "AMI Corporation" ] && [ "$board_name" = "Default string" ] &&
+		[ "$product_name" = "Default string" ] &&
+		[ -e /sys/bus/acpi/devices/GDIX1001:00 ] && [ -e /sys/bus/acpi/devices/KIOX000A:00 ]; then
+		echo "GPD Win"
+	fi
+}
+
 # The hardware's model, as people write it.
 model() {
 	if [ -r /sys/firmware/devicetree/base/model ]; then
@@ -86,6 +104,7 @@ model() {
 			*) name="" ;;
 		esac
 		[ -n "$name" ] || name=$(dmi product_name)
+		[ -n "$name" ] || name=$(known_model)
 		printf '%s\n' "$name"
 	fi
 }
