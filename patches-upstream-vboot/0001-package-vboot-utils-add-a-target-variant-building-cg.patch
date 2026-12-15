@@ -1,0 +1,115 @@
+From 09fd502f7581ed15c03339903488d39cef1618a2 Mon Sep 17 00:00:00 2001
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Fri, 21 Aug 2026 16:18:37 -0400
+Subject: [PATCH] package/vboot-utils: add a target variant building cgpt
+
+The package builds for the host only. Its own comment says why that is not
+the whole story: vboot_reference holds "utilities intended for the target
+system", and cgpt is one of them. cgpt reads and writes the ChromeOS GPT
+attributes that decide which kernel partition a machine boots, what priority
+each slot has and how many tries it gets - and changing a boot slot on the
+machine itself, rather than only when building an image for it, needs cgpt
+there.
+
+Only cgpt. futility signs and inspects kernel images, which is work done
+where images are built rather than on the device, and it does not compile
+for a 32-bit target:
+
+  futility/cmd_vbutil_kernel.c:606:41: error: cast to pointer from integer
+    of different size [-Werror=int-to-pointer-cast]
+
+ARCH is normalised by the upstream Makefile (aarch64 to arm64, i686 to x86,
+x86_64 left alone), so Buildroot's own value is handed over unchanged.
+
+The host package keeps its Config.in.host; the target one gets a Config.in in
+the same menu as the other partitioning tools.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
+---
+ package/Config.in                  |  1 +
+ package/vboot-utils/Config.in      | 16 ++++++++++++++
+ package/vboot-utils/vboot-utils.mk | 35 ++++++++++++++++++++++++++++++
+ 3 files changed, 52 insertions(+)
+ create mode 100644 package/vboot-utils/Config.in
+
+diff --git a/package/Config.in b/package/Config.in
+index eeb10fd569..1e366d5dd8 100644
+--- a/package/Config.in
++++ b/package/Config.in
+@@ -654,6 +654,7 @@ endmenu
+ 	source "package/usbip/Config.in"
+ 	source "package/usbmount/Config.in"
+ 	source "package/usbutils/Config.in"
++	source "package/vboot-utils/Config.in"
+ 	source "package/wf111/Config.in"
+ 	source "package/wilc-driver/Config.in"
+ 	source "package/wipe/Config.in"
+diff --git a/package/vboot-utils/Config.in b/package/vboot-utils/Config.in
+new file mode 100644
+index 0000000000..31da49ca44
+--- /dev/null
++++ b/package/vboot-utils/Config.in
+@@ -0,0 +1,16 @@
++config BR2_PACKAGE_VBOOT_UTILS
++	bool "vboot-utils"
++	depends on BR2_USE_MMU # util-linux
++	depends on BR2_TOOLCHAIN_HAS_THREADS # util-linux
++	depends on !BR2_STATIC_LIBS # openssl
++	select BR2_PACKAGE_OPENSSL
++	select BR2_PACKAGE_UTIL_LINUX
++	select BR2_PACKAGE_UTIL_LINUX_LIBUUID
++	help
++	  cgpt, from the Chromium OS verified boot utilities.
++
++	  It reads and writes the ChromeOS GPT attributes that decide
++	  which kernel partition a machine boots, what priority each
++	  slot has and how many tries it gets.
++
++	  https://www.chromium.org/chromium-os/chromiumos-design-docs/verified-boot
+diff --git a/package/vboot-utils/vboot-utils.mk b/package/vboot-utils/vboot-utils.mk
+index dc0b1365b7..917f056122 100644
+--- a/package/vboot-utils/vboot-utils.mk
++++ b/package/vboot-utils/vboot-utils.mk
+@@ -43,4 +43,39 @@ define HOST_VBOOT_UTILS_INSTALL_CMDS
+ 		futil_install cgpt_install devkeys_install
+ endef
+ 
++# cgpt for the target. Upstream's own note above - that vboot_reference holds
++# "utilities intended for the target system" - is the reason: cgpt sets the
++# ChromeOS slot attributes that decide which kernel a Chromebook boots, and
++# doing that on the machine itself, rather than only when building an image
++# for it, needs cgpt on the machine.
++#
++# futility is not built here, unlike the host package. It signs and inspects
++# kernel images, which is work done where images are built, and it does not
++# compile for a 32-bit target:
++#
++#   futility/cmd_vbutil_kernel.c:606:41: error: cast to pointer from integer
++#     of different size [-Werror=int-to-pointer-cast]
++#
++# ARCH is normalised by the Makefile (aarch64 to arm64, i686 to x86, x86_64
++# left alone), so Buildroot's own value can be handed over as it is.
++VBOOT_UTILS_DEPENDENCIES = host-pkgconf openssl util-linux
++
++VBOOT_UTILS_MAKE_OPTS = USE_FLASHROM=0
++
++define VBOOT_UTILS_BUILD_CMDS
++	$(TARGET_MAKE_ENV) $(MAKE) $(VBOOT_UTILS_MAKE_OPTS) -C $(@D) \
++		CC="$(TARGET_CC)" \
++		CPPFLAGS="$(TARGET_CFLAGS) -D_LARGEFILE64_SOURCE -D_GNU_SOURCE" \
++		LDFLAGS="$(TARGET_LDFLAGS)" \
++		ARCH=$(call qstrip,$(BR2_ARCH)) \
++		cgpt
++endef
++
++define VBOOT_UTILS_INSTALL_TARGET_CMDS
++	$(TARGET_MAKE_ENV) $(MAKE) $(VBOOT_UTILS_MAKE_OPTS) -C $(@D) \
++		DESTDIR=$(TARGET_DIR) \
++		cgpt_install
++endef
++
++$(eval $(generic-package))
+ $(eval $(host-generic-package))
+-- 
+2.47.3
+
