@@ -78,19 +78,23 @@ dmi() {
 	esac
 }
 
-# A device whose firmware names nothing, matched on the same fields as the
-# kernel's quirk tables (drm_panel_orientation_quirks.c), and on the
-# hardware only it has, since those fields are a board vendor's defaults.
+# A device whose firmware names nothing, matched as the kernel's quirk
+# tables match it (drm_panel_orientation_quirks.c): the board vendor's
+# defaults, and the BIOS dates each device's firmware shipped with, since
+# the defaults are shared - the GPD Win and GPD Pocket have the same ones.
 known_model() {
 	board_vendor=$(first_line /sys/class/dmi/id/board_vendor)
 	board_name=$(first_line /sys/class/dmi/id/board_name)
 	product_name=$(first_line /sys/class/dmi/id/product_name)
-	# GPD Win: a Cherry Trail handheld with a Goodix touchscreen and a
-	# Kionix accelerometer.
+	bios_date=$(first_line /sys/class/dmi/id/bios_date)
 	if [ "$board_vendor" = "AMI Corporation" ] && [ "$board_name" = "Default string" ] &&
-		[ "$product_name" = "Default string" ] &&
-		[ -e /sys/bus/acpi/devices/GDIX1001:00 ] && [ -e /sys/bus/acpi/devices/KIOX000A:00 ]; then
-		echo "GPD Win"
+		[ "$product_name" = "Default string" ]; then
+		case "$bios_date" in
+			10/25/2016|11/18/2016|12/23/2016|12/26/2016|02/21/2017|03/20/2017|05/25/2017)
+				echo "GPD Win" ;;
+			05/26/2017|06/28/2017|07/05/2017|08/07/2017)
+				echo "GPD Pocket" ;;
+		esac
 	fi
 }
 
