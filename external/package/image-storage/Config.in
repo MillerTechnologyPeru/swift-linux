@@ -7,7 +7,8 @@ config BR2_PACKAGE_IMAGE_STORAGE
 	  root slot, and ext4 plus f2fs for the data partition (S15data
 	  and system-install can format it as either). Board kernel
 	  defconfigs do not carry these; ext4 tends to be on already,
-	  EROFS and f2fs generally are not.
+	  EROFS and f2fs generally are not. Overlayfs too, which keeps
+	  changes to /etc on the data partition.
 
 	  Enabled unconditionally by the image profile - every image
 	  needs its root and data filesystems to actually mount.
