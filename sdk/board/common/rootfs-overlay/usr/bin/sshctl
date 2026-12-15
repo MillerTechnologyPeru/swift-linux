@@ -1,0 +1,37 @@
+#!/bin/sh
+# The Secure Shell server, which is off until someone turns it on in Settings
+# or EmulationStation's Network Settings:
+#
+#   sshctl            print "on" or "off"
+#   sshctl on | off   turn it on or off, now and at each boot
+#
+# The choice is /data/lib/sshd.enabled, which survives reboots and image
+# updates; S50sshd starts the server only when it is there. It isn't in
+# /data/ssh beside the host keys, which only root can read.
+# Starting and stopping the server is root-only and both frontends run as
+# the session user, so re-exec through the NOPASSWD rule in
+# /etc/sudoers.d/90-es-platform. Reading needs no root.
+
+FLAG=/data/lib/sshd.enabled
+SERVICE=/etc/init.d/S50sshd
+
+case "$1" in
+	"")
+		if [ -e "$FLAG" ]; then echo on; else echo off; fi
+		;;
+	on|off)
+		[ "$(id -u)" = "0" ] || exec sudo -n "$0" "$@"
+		[ -d /data ] || { echo "sshctl: /data is not mounted" >&2; exit 1; }
+		if [ "$1" = on ]; then
+			mkdir -p "${FLAG%/*}" && touch "$FLAG" || exit 1
+			"$SERVICE" start >/dev/null
+		else
+			rm -f "$FLAG" || exit 1
+			"$SERVICE" stop >/dev/null
+		fi
+		;;
+	*)
+		echo "Usage: $0 [on|off]" >&2
+		exit 1
+		;;
+esac
