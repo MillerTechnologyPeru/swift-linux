@@ -1,0 +1,166 @@
+platform,framework,scan_status,proposed_owner,sdk_candidates,shared_perry_source,ui_only_source,native_swift_source,linux_library_name,unmatched,versioned_candidates,unversioned_candidates
+iphoneos,AVFoundation,scanned,Media,1224,376,7,2,0,839,1211,13
+iphoneos,Accelerate,scanned,Accelerate / OpenBLAS + vector and image kernels,2554,507,0,0,148,1899,2552,2
+iphoneos,Accounts,scanned,Portable service adapters,41,0,0,0,0,41,41,0
+iphoneos,AdSupport,scanned,Portable service adapters,4,0,4,0,0,0,4,0
+iphoneos,AddressBook,scanned,Foundation / CoreModel,161,0,0,0,0,161,161,0
+iphoneos,AddressBookUI,scanned,Portable UI / Cacao,58,0,0,0,0,58,50,8
+iphoneos,AssetsLibrary,scanned,Portable service adapters,73,0,0,0,0,73,73,0
+iphoneos,AudioToolbox,scanned,Media,288,111,0,10,0,167,286,2
+iphoneos,AudioUnit,scanned,Media,44,21,0,2,0,21,42,2
+iphoneos,CFNetwork,scanned,Networking / system configuration,201,134,0,0,0,67,201,0
+iphoneos,CoreAudio,no_eligible_candidates,Media,0,0,0,0,0,0,0,0
+iphoneos,CoreBluetooth,scanned,Linux hardware / system services,142,76,0,0,0,66,92,50
+iphoneos,CoreData,scanned,Foundation / CoreModel,503,267,0,0,0,236,491,12
+iphoneos,CoreFoundation,scanned,Foundation / CoreModel,1056,960,0,0,0,96,286,770
+iphoneos,CoreGraphics,scanned,Silica / graphics,458,211,0,140,0,107,449,9
+iphoneos,CoreImage,scanned,Silica / graphics,1660,168,0,0,0,1492,154,1506
+iphoneos,CoreLocation,scanned,Linux hardware / system services,99,81,0,0,0,18,95,4
+iphoneos,CoreMIDI,scanned,ALSA / OpenAL Soft,145,23,0,0,0,122,145,0
+iphoneos,CoreMedia,scanned,Media,326,111,0,21,0,194,326,0
+iphoneos,CoreMotion,scanned,Linux hardware / system services,77,54,0,0,0,23,61,16
+iphoneos,CoreTelephony,scanned,Linux hardware / system services,23,8,0,0,0,15,23,0
+iphoneos,CoreText,scanned,Text shaping / fonts,259,0,177,0,0,82,257,2
+iphoneos,CoreVideo,scanned,Media,165,115,0,5,0,45,162,3
+iphoneos,EventKit,scanned,Foundation / CoreModel,171,0,0,0,0,171,171,0
+iphoneos,EventKitUI,scanned,Portable UI / Cacao,39,0,0,0,0,39,18,21
+iphoneos,ExternalAccessory,scanned,Linux hardware / system services,32,0,0,0,0,32,29,3
+iphoneos,Foundation,scanned,Foundation / CoreModel,3311,2930,0,0,0,381,1657,1654
+iphoneos,GLKit,scanned,Graphite / Scene / graphics drivers,244,0,81,0,0,163,185,59
+iphoneos,GSS,scanned,Networking / system configuration,71,0,0,0,0,71,71,0
+iphoneos,GameKit,scanned,Portable service adapters,369,54,0,0,0,315,369,0
+iphoneos,IOKit,scanned,Linux hardware / system services,81,38,0,0,0,43,14,67
+iphoneos,ImageIO,scanned,Silica / graphics,327,105,0,0,0,222,325,2
+iphoneos,MapKit,scanned,Portable UI / Cacao,274,41,0,0,0,233,254,20
+iphoneos,MediaPlayer,scanned,Media,293,82,13,0,0,198,282,11
+iphoneos,MediaToolbox,scanned,Media,6,3,0,0,0,3,6,0
+iphoneos,MessageUI,scanned,Portable UI / Cacao,38,0,16,0,0,22,21,17
+iphoneos,MobileCoreServices,no_eligible_candidates,Portable service adapters,0,0,0,0,0,0,0,0
+iphoneos,NewsstandKit,absent_from_current_sdk,Legacy OS services,,,,,,,,
+iphoneos,OpenAL,scanned,ALSA / OpenAL Soft,93,2,0,0,91,0,92,1
+iphoneos,OpenGLES,scanned,Graphite / Scene / graphics drivers,346,0,20,0,0,326,345,1
+iphoneos,PassKit,scanned,Portable service adapters,47,0,0,0,0,47,20,27
+iphoneos,QuartzCore,scanned,Silica / graphics,576,412,2,0,0,162,573,3
+iphoneos,QuickLook,scanned,Preview / documents,27,0,0,0,0,27,11,16
+iphoneos,Security,scanned,Security / crypto,224,191,0,0,0,33,217,7
+iphoneos,Social,scanned,Portable service adapters,26,0,4,0,0,22,26,0
+iphoneos,StoreKit,scanned,Portable service adapters,87,44,0,0,0,43,87,0
+iphoneos,SystemConfiguration,scanned,Networking / system configuration,21,13,0,0,0,8,21,0
+iphoneos,Twitter,scanned,Portable service adapters,19,0,0,0,0,19,19,0
+iphoneos,UIKit,scanned,UIKit / Perry bridge,3150,17,1850,0,0,1283,2636,514
+iphoneos,VideoToolbox,no_eligible_candidates,Media,0,0,0,0,0,0,0,0
+iphoneos,iAd,no_eligible_candidates,Portable service adapters,0,0,0,0,0,0,0,0
+macosx,AE,scanned,Portable OS services / Graphite and adapters,133,65,0,0,0,68,133,0
+macosx,AGL,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,ATS,no_eligible_candidates,Text shaping / fonts,0,0,0,0,0,0,0,0
+macosx,ATSUI,no_eligible_candidates,Text shaping / fonts,0,0,0,0,0,0,0,0
+macosx,Accelerate,scanned,Accelerate / OpenBLAS + vector and image kernels,2596,445,0,0,148,2003,2594,2
+macosx,AddressBook,scanned,Foundation / CoreModel,304,0,0,0,0,304,123,181
+macosx,AppKit,scanned,AppKit / Perry bridge,6727,24,3613,0,0,3090,1738,4989
+macosx,AppKitScripting,absent_from_current_sdk,AppKit / Perry bridge,,,,,,,,
+macosx,AppleScriptKit,scanned,Portable OS services / Graphite and adapters,2,0,0,0,0,2,0,2
+macosx,AppleShareClient,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,AppleShareClientCore,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,AppleTalk,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,ApplicationServices,no_eligible_candidates,Silica / graphics,0,0,0,0,0,0,0,0
+macosx,AudioToolbox,scanned,Media,319,99,0,8,0,212,314,5
+macosx,AudioUnit,scanned,Media,35,15,0,0,0,20,30,5
+macosx,Automator,scanned,Portable OS services / Graphite and adapters,87,0,0,0,0,87,41,46
+macosx,CFNetwork,scanned,Networking / system configuration,181,121,0,0,0,60,181,0
+macosx,CalendarStore,scanned,Foundation / CoreModel,151,0,0,0,0,151,133,18
+macosx,Carbon,no_eligible_candidates,Portable OS services / Graphite and adapters,0,0,0,0,0,0,0,0
+macosx,CarbonCore,scanned,Portable OS services / Graphite and adapters,847,417,0,0,0,430,840,7
+macosx,Cocoa,no_eligible_candidates,AppKit / Perry bridge,0,0,0,0,0,0,0,0
+macosx,Collaboration,scanned,Portable OS services / Graphite and adapters,42,0,0,0,0,42,42,0
+macosx,ColorSync,scanned,Silica / graphics,189,0,0,0,0,189,187,2
+macosx,CommonPanels,scanned,Portable OS services / Graphite and adapters,43,2,0,0,0,41,28,15
+macosx,CoreAudio,scanned,Media,50,29,0,0,0,21,42,8
+macosx,CoreAudioKit,scanned,Media + UI bridge,9,0,0,0,0,9,9,0
+macosx,CoreData,scanned,Foundation / CoreModel,387,198,0,0,0,189,375,12
+macosx,CoreFoundation,scanned,Foundation / CoreModel,961,868,0,0,0,93,184,777
+macosx,CoreGraphics,scanned,Silica / graphics,650,303,0,136,0,211,638,12
+macosx,CoreImage,scanned,Silica / graphics,1742,213,0,0,0,1529,234,1508
+macosx,CoreMIDI,scanned,ALSA / OpenAL Soft,125,23,0,0,0,102,125,0
+macosx,CoreMIDIServer,no_eligible_candidates,ALSA / OpenAL Soft,0,0,0,0,0,0,0,0
+macosx,CoreServices,no_eligible_candidates,Portable OS services / Graphite and adapters,0,0,0,0,0,0,0,0
+macosx,CoreText,scanned,Text shaping / fonts,211,0,155,0,0,56,209,2
+macosx,CoreVideo,scanned,Media,196,117,0,5,0,74,193,3
+macosx,DVComponentGlue,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,DVDPlayback,scanned,Media,114,0,0,0,0,114,114,0
+macosx,DictionaryServices,scanned,Text shaping / fonts,2,0,0,0,0,2,2,0
+macosx,DirectoryService,scanned,Networking / system configuration,102,0,0,0,0,102,101,1
+macosx,DiscRecording,scanned,Linux hardware / system services,881,0,0,0,0,881,710,171
+macosx,DiscRecordingUI,scanned,Linux hardware / system services,75,0,0,0,0,75,21,54
+macosx,DiskArbitration,scanned,Linux hardware / system services,77,45,0,0,0,32,72,5
+macosx,DrawSprocket,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,ExceptionHandling,scanned,Portable OS services / Graphite and adapters,14,0,0,0,0,14,0,14
+macosx,FWAUserLib,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,ForceFeedback,scanned,Linux hardware / system services,20,20,0,0,0,0,0,20
+macosx,Foundation,scanned,Foundation / CoreModel,3472,2558,1,0,0,913,1196,2276
+macosx,GLUT,scanned,Graphite / Scene / graphics drivers,224,0,0,0,0,224,215,9
+macosx,HIServices,scanned,Portable OS services / Graphite and adapters,189,80,10,0,0,99,146,43
+macosx,HIToolbox,scanned,Portable OS services / Graphite and adapters,550,3,70,0,0,477,350,200
+macosx,HTMLRendering,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,Help,scanned,Preview / documents,5,0,2,0,0,3,2,3
+macosx,ICADevices,scanned,Linux hardware / system services,211,22,0,0,0,189,169,42
+macosx,IOBluetooth,scanned,Linux hardware / system services,488,93,0,0,0,395,59,429
+macosx,IOBluetoothUI,scanned,Linux hardware / system services,104,0,0,0,0,104,10,94
+macosx,IOKit,scanned,Linux hardware / system services,338,108,0,0,0,230,174,164
+macosx,ImageCapture,no_eligible_candidates,Linux hardware / system services,0,0,0,0,0,0,0,0
+macosx,ImageIO,scanned,Silica / graphics,302,98,0,0,0,204,300,2
+macosx,ImageKit,scanned,Preview / documents,314,0,0,0,0,314,126,188
+macosx,Ink,no_eligible_candidates,Preview / documents,0,0,0,0,0,0,0,0
+macosx,InputMethodKit,scanned,Portable OS services / Graphite and adapters,70,0,0,0,0,70,0,70
+macosx,InstallerPlugins,scanned,Portable OS services / Graphite and adapters,48,0,0,0,0,48,0,48
+macosx,InstantMessage,scanned,Portable OS services / Graphite and adapters,96,0,0,0,0,96,91,5
+macosx,JavaFrameEmbedding,absent_from_current_sdk,Language / runtime integrations,,,,,,,,
+macosx,JavaScriptCore,scanned,WebKit / JavaScriptCore,76,1,0,0,0,75,1,75
+macosx,JavaVM,absent_from_current_sdk,Language / runtime integrations,,,,,,,,
+macosx,Kerberos,scanned,Networking / system configuration,441,0,0,0,0,441,316,125
+macosx,Kernel,scanned,Linux hardware / system services,1158,117,0,0,0,1041,190,968
+macosx,LDAP,no_eligible_candidates,Networking / system configuration,0,0,0,0,0,0,0,0
+macosx,LatentSemanticMapping,scanned,Portable OS services / Graphite and adapters,30,0,0,0,0,30,0,30
+macosx,LaunchServices,scanned,Portable OS services / Graphite and adapters,176,153,0,0,0,23,176,0
+macosx,Message,no_eligible_candidates,Portable OS services / Graphite and adapters,0,0,0,0,0,0,0,0
+macosx,Metadata,scanned,Portable OS services / Graphite and adapters,193,34,0,0,0,159,193,0
+macosx,NavigationServices,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,OSAKit,scanned,Portable OS services / Graphite and adapters,89,0,3,0,0,86,2,87
+macosx,OSServices,scanned,Portable OS services / Graphite and adapters,166,88,0,0,0,78,166,0
+macosx,OpenAL,scanned,ALSA / OpenAL Soft,98,2,0,0,91,5,98,0
+macosx,OpenGL,scanned,Graphite / Scene / graphics drivers,1070,0,0,0,885,185,705,365
+macosx,OpenScripting,scanned,Portable OS services / Graphite and adapters,66,42,0,0,0,24,66,0
+macosx,PCSC,scanned,Security / crypto,63,0,0,0,0,63,0,63
+macosx,PDFKit,scanned,Preview / documents,493,69,0,0,0,424,484,9
+macosx,PreferencePanes,scanned,Portable OS services / Graphite and adapters,32,0,0,0,0,32,0,32
+macosx,Print,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,PrintCore,scanned,Portable OS services / Graphite and adapters,141,49,0,0,0,92,75,66
+macosx,PubSub,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,Python,absent_from_current_sdk,Language / runtime integrations,,,,,,,,
+macosx,QD,no_eligible_candidates,Graphite / Scene / graphics drivers,0,0,0,0,0,0,0,0
+macosx,QTKit,no_eligible_candidates,Media,0,0,0,0,0,0,0,0
+macosx,Quartz,no_eligible_candidates,Silica / graphics,0,0,0,0,0,0,0,0
+macosx,QuartzComposer,scanned,Silica / graphics,253,0,0,0,0,253,252,1
+macosx,QuartzCore,scanned,Silica / graphics,388,235,2,0,0,151,381,7
+macosx,QuartzFilters,scanned,Silica / graphics,33,0,0,0,0,33,0,33
+macosx,QuickLook,scanned,Preview / documents,34,2,0,0,0,32,31,3
+macosx,QuickTime,absent_from_current_sdk,Media,,,,,,,,
+macosx,Ruby,scanned,Language / runtime integrations,574,1,0,0,0,573,0,574
+macosx,RubyCocoa,absent_from_current_sdk,Language / runtime integrations,,,,,,,,
+macosx,ScreenSaver,scanned,Portable OS services / Graphite and adapters,16,0,0,0,0,16,0,16
+macosx,Scripting,absent_from_current_sdk,Legacy OS services,,,,,,,,
+macosx,ScriptingBridge,scanned,Portable OS services / Graphite and adapters,38,0,0,0,0,38,38,0
+macosx,SearchKit,scanned,Portable OS services / Graphite and adapters,79,0,0,0,0,79,79,0
+macosx,Security,scanned,Security / crypto,1185,138,0,0,0,1047,967,218
+macosx,SecurityFoundation,scanned,Security / crypto,3,0,0,0,0,3,2,1
+macosx,SecurityHI,scanned,Security / crypto,26,0,0,0,0,26,26,0
+macosx,SecurityInterface,scanned,Security / crypto,110,0,21,0,0,89,96,14
+macosx,SpeechRecognition,scanned,Speech engines,42,39,0,0,0,3,42,0
+macosx,SpeechSynthesis,scanned,Speech engines,107,5,0,0,0,102,107,0
+macosx,SyncServices,scanned,Foundation / CoreModel,186,0,0,0,0,186,174,12
+macosx,SystemConfiguration,scanned,Networking / system configuration,449,72,0,0,0,377,449,0
+macosx,TWAIN,scanned,Linux hardware / system services,2,0,0,0,0,2,0,2
+macosx,Tcl,scanned,Language / runtime integrations,620,0,0,0,0,620,0,620
+macosx,Tk,scanned,Language / runtime integrations,1,0,0,0,0,1,1,0
+macosx,WebCore,no_eligible_candidates,WebKit / JavaScriptCore,0,0,0,0,0,0,0,0
+macosx,WebKit,scanned,WebKit / JavaScriptCore,1998,0,144,0,0,1854,1954,44
+macosx,XgridFoundation,absent_from_current_sdk,Legacy OS services,,,,,,,,
