@@ -10,6 +10,9 @@
 DAEMON="sshd"
 PIDFILE="/var/run/$DAEMON.pid"
 KEYDIR="/data/ssh"
+# Off until someone turns it on in Settings or EmulationStation, which
+# leave this behind (see /usr/bin/sshctl).
+ENABLED="/data/lib/sshd.enabled"
 
 [ -x /usr/sbin/sshd ] || exit 0
 [ -x /usr/bin/ssh-keygen ] || exit 0
@@ -27,6 +30,7 @@ gen_keys() {
 start() {
 	# Host keys live on /data; if it is not mounted, sshd cannot start.
 	[ -d /data ] || { echo "sshd: /data not mounted, skipping"; return 0; }
+	[ -e "$ENABLED" ] || { echo "sshd: off (sshctl on turns it on)"; return 0; }
 	gen_keys
 	mkdir -p /run/sshd
 	printf 'Starting %s: ' "$DAEMON"
