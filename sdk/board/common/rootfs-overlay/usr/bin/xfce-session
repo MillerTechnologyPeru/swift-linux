@@ -29,9 +29,11 @@ if [ -x /usr/bin/Xorg ] && [ -x /usr/bin/xinit ]; then
 	export SDL_VIDEODRIVER=x11
 	# On tty1, which the autologin holds: -keeptty keeps the server on it.
 	# The log is /var/log/Xorg.0.log (/var/log is /tmp): a setuid server
-	# refuses -logfile from an unprivileged user.
-	exec xinit /usr/bin/startxfce4 -- /usr/bin/Xorg :0 vt1 -keeptty \
-		-nolisten tcp
+	# refuses -logfile from an unprivileged user. x11-panel-orientation
+	# turns a sideways panel the right way up first, and its touchscreen
+	# with it: nothing else in an X session reads the panel's orientation.
+	exec xinit /bin/sh -c '/usr/bin/x11-panel-orientation; exec /usr/bin/startxfce4' \
+		-- /usr/bin/Xorg :0 vt1 -keeptty -nolisten tcp
 fi
 
 exec cage -- /usr/bin/xfce-x11-session
