@@ -18,7 +18,8 @@ ln -s /run/hosts "${TARGET_DIR}/etc/hosts"
 # be mounted, makes a copy of the image's own, so a console login still works.
 # The image's shadow, with the accounts mkusers has just added, moves to
 # /usr/share/swift-linux/shadow: S15data seeds the kept copy from it, and adds
-# the accounts a newer image brings.
+# the accounts a newer image brings. Once /usr/libexec/etc-on-data has made /etc
+# writable, /etc/shadow is a file there instead, and /data/lib/shadow its copy.
 if [ -f "${TARGET_DIR}/etc/shadow" ] && [ ! -L "${TARGET_DIR}/etc/shadow" ]; then
 	mkdir -p "${TARGET_DIR}/usr/share/swift-linux"
 	mv "${TARGET_DIR}/etc/shadow" "${TARGET_DIR}/usr/share/swift-linux/shadow"
@@ -27,7 +28,7 @@ if [ -f "${TARGET_DIR}/etc/shadow" ] && [ ! -L "${TARGET_DIR}/etc/shadow" ]; the
 fi
 # passwd is BusyBox's, which writes through those symlinks to the real file.
 # shadow-utils' - installed for podman's newuidmap - writes its temporary and
-# lock files beside /etc/shadow, on the read-only rootfs, and always failed.
+# lock files beside /etc/shadow, which fails where /etc has stayed read-only.
 # BusyBox is not setuid, so a password is changed as root: sudo passwd user.
 if [ -x "${TARGET_DIR}/bin/busybox" ]; then
 	ln -sf /bin/busybox "${TARGET_DIR}/usr/bin/passwd"

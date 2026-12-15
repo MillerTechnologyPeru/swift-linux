@@ -161,6 +161,12 @@ wait_for 'Welcome to Swift Linux' 'userspace reached a login prompt'
 # image ships (gnome-wayland-session, xfce-session or sway-session).
 sleep 20
 
+# The images this boots have ext4 or f2fs data partitions, which hold the
+# overlay that makes /etc writable. Tagged, since the console echoes commands.
+guest 'r=RO; grep -q "^etc-on-data /etc " /proc/mounts && [ -f /etc/shadow ] && [ ! -L /etc/shadow ] && r=RW; echo "ETC:$r"' |
+	tr -d '\r' | grep -q '^ETC:RW' || fail "/etc is not writable - etc-on-data did not mount"
+pass "/etc is writable, kept on /data"
+
 echo "session:"
 # Which compositor to expect follows what the image ships, the same way the
 # tty1 hook chooses one: GNOME if gnome-session is installed, XFCE if

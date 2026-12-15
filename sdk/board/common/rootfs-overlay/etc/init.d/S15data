@@ -228,7 +228,9 @@ move_tmp_to_data() {
 }
 
 # Passwords and the time zone, which the image links into /run and /data/lib
-# (see post-fakeroot.sh): /etc is on the read-only rootfs.
+# (see post-fakeroot.sh): /etc is on the read-only rootfs. Once etc-on-data has
+# made it writable, /etc/shadow is a file of its own there instead, and
+# /data/lib/shadow a copy of it, refreshed at each boot.
 #
 # /etc/shadow -> /run/shadow, first a copy of the image's own, so a console
 # login works whether or not /data mounts; then, once it has, a symlink to
@@ -279,6 +281,10 @@ start() {
 
 	move_tmp_to_data
 	keep_shadow_and_timezone
+
+	# /etc, writable from here on, with what is changed in it kept in
+	# /data/etc. Where that cannot be, it stays as the image has it.
+	/usr/libexec/etc-on-data mount || true
 
 	# Persist the default user's home directory on the data partition.
 	mkdir -p "${DATA}/home"
@@ -493,6 +499,7 @@ stop() {
 	umount /var/lib/lockdown 2>/dev/null || true
 	umount /var/lib/flatpak 2>/dev/null || true
 	umount /home 2>/dev/null || true
+	/usr/libexec/etc-on-data umount 2>/dev/null || true
 	# /tmp's files are open until the very end; detach it so /data can go.
 	umount -l /tmp 2>/dev/null || true
 	umount "${DATA}" 2>/dev/null || true

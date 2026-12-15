@@ -1,0 +1,233 @@
+#!/bin/sh
+# Make /etc writable, with the changes kept on the data partition.
+#
+#   etc-on-data mount     called by S15data, once /data is mounted
+#   etc-on-data umount
+#
+# The image's /etc is on the read-only rootfs. An overlay goes over it: a file
+# is the image's until something writes to it, and from then on it is the copy
+# in /data/etc/upper. So /etc follows the image across updates, but for the
+# files that were changed on this system:
+#
+#   find /data/etc/upper -type f        # what was changed
+#
+# To go back to the image's copy of one, delete it there and restart. Booting
+# with "etc=image" on the kernel's command line leaves the overlay out, for an
+# /etc too broken to boot with: both slots share it, so changing slots does
+# not help.
+#
+# The account files are the exception to "changed here, kept as is". A newer
+# image brings accounts for its new services, and Buildroot numbers system
+# accounts as it goes, so the same one can have another ID there. A kept
+# passwd would lack the first and have the second wrong. So passwd, group,
+# shadow and gshadow are merged before the overlay is mounted: the image's
+# copy last merged is kept in /data/etc/image, and what differs from it was
+# changed here. People, passwords and group members changed here stay; system
+# accounts and their IDs are the image's.
+#
+# Services of the boot runlevel and those before S15data read the image's
+# /etc: the data partition is not mounted yet. Where the overlay cannot be
+# mounted - HFS+, which the Macs have, does not support one - /etc stays
+# read-only, and passwords go on being kept by S15data's symlinks.
+
+ETC="${ETC:-/etc}"
+DATA="${DATA:-/data}"
+IMAGE_SHADOW="${IMAGE_SHADOW:-/usr/share/swift-linux/shadow}"
+
+KEPT="${DATA}/etc"
+UPPER="${KEPT}/upper"
+WORK="${KEPT}/work"
+BASE="${KEPT}/image"
+
+mounted() {
+	awk -v m="${ETC}" '$2 == m && $1 == "etc-on-data" { found = 1 } END { exit !found }' /proc/mounts
+}
+
+# The image's own copy of an account file. Its shadow is not in /etc, where
+# post-fakeroot.sh leaves a symlink.
+image_file() {
+	if [ "$1" = shadow ] && [ -f "${IMAGE_SHADOW}" ]; then
+		echo "${IMAGE_SHADOW}"
+	else
+		echo "${ETC}/$1"
+	fi
+}
+
+# merge <file> <base> <image> <ours>: prints the merged file. <base> is the
+# image's copy at the last merge, empty the first time.
+merge() {
+	awk -F: -v OFS=: -v kind="$1" -v basefile="$2" -v imagefile="$3" -v oursfile="$4" '
+	# Group members: those of the image, less those removed here, then those added
+	# here. old is the list the image had at the last merge, new
+	# the one kept.
+	function members(list, old, new,    n, i, a, out, was, is, has) {
+		n = split(old, a, ","); for (i = 1; i <= n; i++) was[a[i]] = 1
+		n = split(new, a, ","); for (i = 1; i <= n; i++) is[a[i]] = 1
+		n = split(list, a, ",")
+		for (i = 1; i <= n; i++)
+			if (!((a[i] in was) && !(a[i] in is))) out = add(out, a[i], has)
+		n = split(new, a, ",")
+		for (i = 1; i <= n; i++)
+			if (!(a[i] in was)) out = add(out, a[i], has)
+		return out
+	}
+	function add(out, word, has) {
+		if (word == "" || word in has) return out
+		has[word] = 1
+		return out (out == "" ? "" : ",") word
+	}
+	function read_into(file, table, order,    line, name, n) {
+		n = 0
+		while ((getline line < file) > 0) {
+			name = line; sub(/:.*/, "", name)
+			if (name == "" || name in table) continue
+			table[name] = line
+			order[++n] = name
+		}
+		close(file)
+		return n
+	}
+	# An account or group of the system, not of a person. shadow and gshadow
+	# have no ID to tell by: only_names takes out what passwd and group lost.
+	function is_system(line,    f) {
+		if (kind != "passwd" && kind != "group") return 0
+		split(line, f, ":")
+		return f[3] < 1000 || f[3] >= 60000
+	}
+	function merged(name,    b, i, o, c, f, d) {
+		b = base[name]; i = image[name]; o = ours[name]
+		split(b, f, ":"); split(i, c, ":"); split(o, d, ":")
+		if (kind == "group") {
+			if (is_system(i)) d[3] = c[3]
+			return d[1] OFS (d[2] == f[2] ? c[2] : d[2]) OFS d[3] OFS members(c[4], f[4], d[4])
+		}
+		if (kind == "gshadow")
+			return d[1] OFS (d[2] == f[2] ? c[2] : d[2]) OFS \
+				members(c[3], f[3], d[3]) OFS members(c[4], f[4], d[4])
+		if (o == b) return i
+		if (kind == "passwd" && is_system(i))
+			return d[1] OFS d[2] OFS c[3] OFS c[4] OFS d[5] OFS d[6] OFS d[7]
+		return o
+	}
+	BEGIN {
+		read_into(basefile, base, base_order)
+		images = read_into(imagefile, image, image_order)
+		kept = read_into(oursfile, ours, ours_order)
+		for (n = 1; n <= images; n++) {
+			name = image_order[n]
+			if (name in ours) print merged(name)
+			else if (!(name in base)) print image[name]
+			# else it was deleted here
+		}
+		for (n = 1; n <= kept; n++) {
+			name = ours_order[n]
+			if (name in image) continue
+			# The image no longer has it.
+			if (name in base && is_system(base[name])) continue
+			print ours[name]
+		}
+	}'
+}
+
+# only_names <file> <names>: the lines of <file> whose name is in <names>.
+only_names() {
+	awk -F: 'NR == FNR { known[$1] = 1; next } $1 in known' "$2" "$1"
+}
+
+# Replace $2 with stdin, with mode $1, all at once. An empty result means the
+# merge failed, and the file is left alone.
+replace() {
+	rm -f "$2.new"
+	( umask 077; cat > "$2.new" )
+	if [ ! -s "$2.new" ]; then
+		rm -f "$2.new"
+		return 1
+	fi
+	chmod "$1" "$2.new" && mv -f "$2.new" "$2"
+}
+
+mode_of() {
+	case "$1" in *shadow) echo 0600 ;; *) echo 0644 ;; esac
+}
+
+merge_accounts() {
+	# The first time, the passwords S15data kept until now. After that the
+	# file is always there: the image's is a symlink, and tools that change
+	# accounts refuse one.
+	if [ ! -f "${UPPER}/shadow" ] || [ -L "${UPPER}/shadow" ]; then
+		rm -f "${UPPER}/shadow" "${BASE}/shadow"
+		if [ -f "${DATA}/lib/shadow" ]; then
+			replace 0600 "${UPPER}/shadow" < "${DATA}/lib/shadow"
+		elif [ -f "${IMAGE_SHADOW}" ]; then
+			replace 0600 "${UPPER}/shadow" < "${IMAGE_SHADOW}"
+		fi
+	fi
+
+	for file in passwd group shadow gshadow; do
+		image="$(image_file "${file}")"
+		[ -f "${image}" ] || continue
+		if [ -f "${UPPER}/${file}" ] && ! cmp -s "${BASE}/${file}" "${image}"; then
+			base="${BASE}/${file}"
+			[ -f "${base}" ] || base=/dev/null
+			case "${file}" in
+				passwd|group)
+					merge "${file}" "${base}" "${image}" "${UPPER}/${file}"
+					;;
+				*)
+					# Passwords only of accounts there are.
+					names="${file%shadow}"
+					[ -n "${names}" ] && names=group || names=passwd
+					[ -f "${UPPER}/${names}" ] && names="${UPPER}/${names}" || names="${ETC}/${names}"
+					merge "${file}" "${base}" "${image}" "${UPPER}/${file}" > "${KEPT}/merged"
+					only_names "${KEPT}/merged" "${names}"
+					rm -f "${KEPT}/merged"
+					;;
+			esac | replace "$(mode_of "${file}")" "${UPPER}/${file}" || {
+				echo "etc-on-data: could not merge ${file}" >&2
+				continue
+			}
+		fi
+		cmp -s "${BASE}/${file}" "${image}" || \
+			replace "$(mode_of "${file}")" "${BASE}/${file}" < "${image}"
+	done
+
+	# For an older image in the other slot, and for a boot without the
+	# overlay: both read the passwords here.
+	if [ -f "${UPPER}/shadow" ]; then
+		mkdir -p "${DATA}/lib"
+		cmp -s "${UPPER}/shadow" "${DATA}/lib/shadow" || \
+			replace 0600 "${DATA}/lib/shadow" < "${UPPER}/shadow"
+	fi
+}
+
+do_mount() {
+	mounted && return 0
+	if grep -qw 'etc=image' "${CMDLINE:-/proc/cmdline}" 2>/dev/null; then
+		echo "etc-on-data: etc=image, leaving /etc as the image has it"
+		return 0
+	fi
+
+	umask 022
+	mkdir -p "${UPPER}" "${WORK}" "${BASE}" || return 1
+
+	# Find out whether the filesystem can hold one before relying on it. The
+	# features that tie the changes to one particular lower filesystem are
+	# off, since an update replaces it.
+	options="lowerdir=${ETC},upperdir=${UPPER},workdir=${WORK}"
+	options="${options},index=off,metacopy=off,redirect_dir=off"
+	if ! mount -t overlay -o "${options}" etc-on-data "${ETC}" 2>/dev/null; then
+		echo "etc-on-data: no overlay on this filesystem, /etc stays read-only"
+		return 1
+	fi
+	umount "${ETC}" || return 0
+
+	merge_accounts
+	mount -t overlay -o "${options}" etc-on-data "${ETC}"
+}
+
+case "$1" in
+	mount) do_mount ;;
+	# Files there may be open until the very end; detach it so /data can go.
+	umount) ! mounted || umount -l "${ETC}" ;;
+	*) echo "Usage: $0 {mount|umount}" >&2; exit 1 ;;
+esac
