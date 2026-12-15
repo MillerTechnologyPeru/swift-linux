@@ -16,4 +16,6 @@
 # read-only probing.
 # usbgadget switches the OTG port between host and one of its two fixed
 # gadget modes; its arguments select from that list only.
-user ALL=(root) NOPASSWD: /usr/bin/wifictl, /usr/bin/rocknix-bluetooth, /usr/bin/shutdown, /usr/sbin/pm-suspend, /usr/bin/es-squashfs, /usr/bin/binfmtctl, /usr/bin/system-install, /usr/bin/usbgadget
+# sshctl turns the Secure Shell server on or off, for Settings and
+# EmulationStation alike; it takes no other arguments.
+user ALL=(root) NOPASSWD: /usr/bin/wifictl, /usr/bin/rocknix-bluetooth, /usr/bin/shutdown, /usr/sbin/pm-suspend, /usr/bin/es-squashfs, /usr/bin/binfmtctl, /usr/bin/system-install, /usr/bin/usbgadget, /usr/bin/sshctl
