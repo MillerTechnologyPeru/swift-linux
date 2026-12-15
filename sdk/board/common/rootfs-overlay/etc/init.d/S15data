@@ -465,6 +465,15 @@ start() {
 		mount -o bind "${DATA}/lib/${d}" "/var/lib/${d}"
 	done
 
+	# usbmuxd keeps its pairing records with iOS devices in
+	# /var/lib/lockdown, the usbmux user's home; back it with the data
+	# partition the same way, when usbmuxd is installed.
+	if [ -d /var/lib/lockdown ]; then
+		mkdir -p "${DATA}/lib/lockdown"
+		chown usbmux:usbmux "${DATA}/lib/lockdown"
+		mount -o bind "${DATA}/lib/lockdown" /var/lib/lockdown
+	fi
+
 	# The flatpak system installation (runtimes and apps) is user-supplied
 	# content, so it lives with the rest of it: /var/lib/flatpak is backed
 	# by /data/roms/flatpak. The apps' own mutable state is separate -
@@ -481,6 +490,7 @@ start() {
 stop() {
 	umount /var/lib/bluetooth 2>/dev/null || true
 	umount /var/lib/NetworkManager 2>/dev/null || true
+	umount /var/lib/lockdown 2>/dev/null || true
 	umount /var/lib/flatpak 2>/dev/null || true
 	umount /home 2>/dev/null || true
 	# /tmp's files are open until the very end; detach it so /data can go.
