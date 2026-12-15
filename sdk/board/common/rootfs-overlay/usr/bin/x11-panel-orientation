@@ -1,0 +1,46 @@
+#!/bin/sh
+# Turn a panel mounted sideways or upside down the right way up on a real
+# X server, and map touchscreens to it, before the desktop starts.
+#
+# Handhelds and tablets often carry a panel mounted on its side in the
+# case: the original GPD Win's is a portrait panel in a landscape device.
+# The kernel knows which panels are, from its quirk table or the firmware,
+# and says so in the connector's "panel orientation" property. Wayland
+# compositors read it (sway, mutter, and Cage and wlmaker with this
+# distribution's patches), and so does fbcon; the X server's modesetting
+# driver shows it as an output property but leaves it to the session.
+#
+# A touchscreen reports where it was touched across the panel as the
+# panel is made. xinput's map-to-output confines it to the panel and turns
+# it with the panel's rotation, so a finger lands under what the screen
+# shows. Touchscreens and tablets are the devices with libinput's
+# calibration matrix.
+#
+# Under Xwayland (the xfce frontend) there is no such property: the
+# compositor has already turned the screen, so this does nothing.
+
+command -v xrandr >/dev/null 2>&1 || exit 0
+
+xrandr --prop 2>/dev/null | awk '
+	/^[^ \t]/ { output = $1 }
+	/^[ \t]+panel orientation:/ {
+		sub(/^[ \t]+panel orientation:[ \t]*/, "")
+		sub(/[ \t]+$/, "")
+		print output "\t" $0
+	}
+' | while IFS='	' read -r output orientation; do
+	case "$orientation" in
+		"Right Side Up") rotation=right ;;
+		"Left Side Up") rotation=left ;;
+		"Upside Down") rotation=inverted ;;
+		*) continue ;;
+	esac
+	xrandr --output "$output" --rotate "$rotation"
+	command -v xinput >/dev/null 2>&1 || continue
+	for id in $(xinput list --id-only 2>/dev/null); do
+		if xinput list-props "$id" 2>/dev/null | grep -q 'libinput Calibration Matrix'; then
+			xinput map-to-output "$id" "$output"
+		fi
+	done
+done
+exit 0
