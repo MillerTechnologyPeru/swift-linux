@@ -5,9 +5,9 @@
 HostKey /data/ssh/ssh_host_ed25519_key
 HostKey /data/ssh/ssh_host_rsa_key
 
-# The default user logs in with a password; root login is allowed for
-# administration of this appliance. Tighten these for production.
-PermitRootLogin yes
+# The default user logs in with a password, and has sudo. Root's, the same on
+# every image until it is changed, is no way in over the network; a key is.
+PermitRootLogin prohibit-password
 PasswordAuthentication yes
 PermitEmptyPasswords no
 

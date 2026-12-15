@@ -61,7 +61,10 @@ credentials - a serial console, ssh, or `sudo` - they are:
 | `root` | `root` |
 
 Both are defaults meant for development images: change them before a device
-leaves your desk. The user account is in `video`, `input`, `audio`, `tty`,
+leaves your desk. EmulationStation changes the user's under System Settings >
+Change Password, with [`change-password`](sdk/board/common/rootfs-overlay/usr/bin/change-password);
+anywhere else, `sudo passwd user` and `sudo passwd root` do. Root's password
+is no way in over ssh, which takes only a key for root. The user account is in `video`, `input`, `audio`, `tty`,
 `dialout` and `wheel`, which is what lets the compositor reach DRM through
 seatd and games read gamepads directly from evdev.
 
