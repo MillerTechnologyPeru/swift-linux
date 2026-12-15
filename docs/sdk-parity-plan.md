@@ -12,7 +12,7 @@ This is a source-level audit and a delivery plan. No provider was changed or bui
 
 ## Implementation status
 
-The first CoreMedia slice connects Perry's time arithmetic and sample timing to PureSwift/Media's MediaCore on 64-bit ARM and x86-64. The Buildroot patch preserves Perry's Darwin C layout and epoch handling. Other architectures retain the existing implementation.
+The first CoreMedia slice connects Perry's time arithmetic and sample timing to PureSwift/Media's MediaCore on 64-bit ARM and x86-64. The provider preserves Perry's Darwin C layout and epoch handling. The integration is included in the pinned upstream Perry revision bb514cd29dc03a39248f5acf8d35a2ebdd3ad271. Other architectures retain the existing implementation.
 
 The bridge smoke check and isolated provider timing checks passed on macOS. A complete Linux cross-build and loader execution remain unverified. CoreMedia buffer ownership and format descriptions still use Perry's implementation. CoreVideo, AudioToolbox, VideoToolbox and AVFoundation consolidation remain open.
 
