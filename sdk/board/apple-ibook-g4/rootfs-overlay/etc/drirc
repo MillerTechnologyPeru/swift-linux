@@ -1,0 +1,21 @@
+<?xml version="1.0" standalone="yes"?>
+<!--
+    Mesa's settings for the iBook's Radeon 9550 (RV350, the r300 driver).
+
+    r300 samples every GL_ARB_texture_rectangle texture as opaque black: an
+    SDL program that draws a texture with the OpenGL renderer reads back
+    (0, 0, 0, 255) wherever it drew, with or without shaders. The driver has
+    no full non-power-of-two textures, so SDL's OpenGL renderer makes all of
+    its textures rectangles, and every Cacao app's text and controls came out
+    as black boxes.
+
+    Without the extension, SDL pads its textures to powers of two in
+    GL_TEXTURE_2D, which the Radeon draws correctly.
+-->
+<driconf>
+    <device driver="r300">
+        <application name="Default">
+            <option name="mesa_extension_override" value="-GL_ARB_texture_rectangle" />
+        </application>
+    </device>
+</driconf>
