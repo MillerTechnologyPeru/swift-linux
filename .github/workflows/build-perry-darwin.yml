@@ -56,6 +56,7 @@ jobs:
     outputs:
       sha: ${{ steps.pick.outputs.sha }}
       builds: ${{ steps.pick.outputs.builds }}
+      stdlibs: ${{ steps.pick.outputs.stdlibs }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -80,9 +81,12 @@ jobs:
             then unique[] else error("invalid architecture list") end
           ' <<< "$ARCHES")
           names=
+          split=false
           if grep -qxE 'arm64|x86_64' <<< "$requested"; then
             names=$(gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" \
               --json assets --jq '.assets[].name')
+            split=$(gh api "repos/MillerTechnologyPeru/Perry/git/trees/$sha?recursive=1" \
+              --jq 'any(.tree[]; .path == "Scripts/test-swiftui-hosting.sh")')
           fi
           builds=$(
             for arch in $requested; do
@@ -98,25 +102,28 @@ jobs:
                 echo "$asset is already published" >&2
                 continue
               fi
-              jq -cn --arg arch "$arch" --arg target "$target" --arg asset "$asset" \
-                '{arch: $arch, target: $target, asset: $asset}'
+              jq -cn --arg arch "$arch" --arg target "$target" --arg asset "$asset" --argjson split "$split" \
+                '{arch: $arch, target: $target, asset: $asset, split: $split}'
             done | jq -cs .
           )
           {
             echo "sha=$sha"
             echo "builds=$builds"
+            stdlibs=$(jq -c '[.[] | {arch, target}, (select(.arch == "arm64" and .split) |
+              {arch, target: "macosx-arm64"})]' <<< "$builds")
+            echo "stdlibs=$stdlibs"
           } >> "$GITHUB_OUTPUT"
 
   # Swift's runtime and standard library from swift.org's sources. About an
   # hour cold; seconds from the cache.
   stdlib:
-    name: Swift standard library ${{ matrix.arch }}
+    name: Swift standard library ${{ matrix.target }}
     needs: resolve
     if: needs.resolve.outputs.builds != '[]'
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.resolve.outputs.builds) }}
+        include: ${{ fromJSON(needs.resolve.outputs.stdlibs) }}
     runs-on: xcode-27
     timeout-minutes: 240
     env:
@@ -197,7 +204,13 @@ jobs:
         run: Scripts/build-swift-overlays.sh .build/perry-swift-overlays-${{ matrix.arch }} ${{ matrix.arch }}
 
       - name: Check their provenance
-        run: Scripts/check-runtime-provenance.sh .build/perry-swift-overlays-${{ matrix.arch }}
+        run: |
+          if [ "${{ matrix.split }}" = true ]; then
+            set -- --swiftui "${{ matrix.arch }}"
+          else
+            set --
+          fi
+          Scripts/check-runtime-provenance.sh "$@" .build/perry-swift-overlays-${{ matrix.arch }}
 
       - name: Check their instructions
         if: matrix.arch == 'arm64'
@@ -235,6 +248,13 @@ jobs:
         with:
           name: perry-swift-stdlib-${{ matrix.target }}
 
+      - name: Download the arm64 macOS standard library
+        if: matrix.split && matrix.arch == 'arm64'
+        uses: actions/download-artifact@v4
+        with:
+          name: perry-swift-stdlib-macosx-arm64
+          path: macos-stdlib
+
       - name: Download the overlays
         uses: actions/download-artifact@v4
         with:
@@ -244,12 +264,28 @@ jobs:
       - name: Merge them
         run: |
           set -eu
-          mkdir -p .build/perry-swift-runtime-${{ matrix.arch }}
-          tar -xzf perry-swift-stdlib.tar.gz -C .build/perry-swift-runtime-${{ matrix.arch }}
-          tar -xzf perry-swift-overlays.tar.gz -C .build/perry-swift-runtime-${{ matrix.arch }}
+          runtime=.build/perry-swift-runtime-${{ matrix.arch }}
+          destination=$runtime
+          if [ "${{ matrix.split }}" = true ]; then
+            destination=$runtime/platforms/macos
+            if [ "${{ matrix.arch }}" = arm64 ]; then
+              mkdir -p "$destination"
+              tar -xzf macos-stdlib/perry-swift-stdlib.tar.gz -C "$destination"
+              destination=$runtime/platforms/ios
+            fi
+          fi
+          mkdir -p "$destination"
+          tar -xzf perry-swift-stdlib.tar.gz -C "$destination"
+          tar -xzf perry-swift-overlays.tar.gz -C "$runtime"
 
       - name: Check the runtime's provenance
-        run: Scripts/check-runtime-provenance.sh .build/perry-swift-runtime-${{ matrix.arch }}
+        run: |
+          if [ "${{ matrix.split }}" = true ]; then
+            set -- --swiftui "${{ matrix.arch }}"
+          else
+            set --
+          fi
+          Scripts/check-runtime-provenance.sh "$@" .build/perry-swift-runtime-${{ matrix.arch }}
 
       # One directory at the top, which Buildroot's extraction strips.
       - name: Pack the runtime
