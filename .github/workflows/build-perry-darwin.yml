@@ -226,8 +226,22 @@ jobs:
           path: perry-swift-overlays.tar.gz
           retention-days: 7
 
-  # The two halves as one runtime directory. Only copies files, so it needs no
-  # Mac: the instruction check, which does, ran on each half.
+      - name: Build the SwiftUI smoke apps
+        if: matrix.split
+        run: |
+          Scripts/build-swiftui-fixtures.sh ${{ matrix.arch }} .build/swiftui-fixtures
+          tar -czf swiftui-fixtures.tar.gz -C .build swiftui-fixtures
+
+      - name: Upload the SwiftUI smoke apps
+        if: matrix.split
+        uses: actions/upload-artifact@v4
+        with:
+          name: swiftui-fixtures-${{ matrix.arch }}
+          path: swiftui-fixtures.tar.gz
+          retention-days: 7
+
+  # Package the libraries and run the SwiftUI apps using the tarball that will
+  # be published. The Apple instruction checks have run on the two halves.
   package:
     name: Package the runtime ${{ matrix.arch }}
     needs: [resolve, stdlib, overlays]
@@ -235,7 +249,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.resolve.outputs.builds) }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.split && matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     steps:
       - name: Check out Perry
         uses: actions/checkout@v4
@@ -296,6 +310,44 @@ jobs:
           tar -czf "$ASSET" -C .build perry-swift-runtime-${{ matrix.arch }}
           sha256sum "$ASSET" > "$ASSET.sha256"
           du -sh .build/perry-swift-runtime-${{ matrix.arch }} "$ASSET"
+
+      - name: Download the SwiftUI smoke apps
+        if: matrix.split
+        uses: actions/download-artifact@v4
+        with:
+          name: swiftui-fixtures-${{ matrix.arch }}
+
+      - name: Set up Buildx
+        if: matrix.split
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the Perry development image
+        if: matrix.split
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: perry-dev
+          cache-from: type=gha,scope=perry-runtime-test-${{ matrix.arch }}
+          cache-to: type=gha,scope=perry-runtime-test-${{ matrix.arch }},mode=max
+
+      - name: Verify SwiftUI with the packaged runtime
+        if: matrix.split
+        env:
+          ASSET: ${{ matrix.asset }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          sha256sum -c "$ASSET.sha256"
+          mkdir -p .build/runtime-verification
+          tar -xzf "$ASSET" -C .build/runtime-verification
+          tar -xzf swiftui-fixtures.tar.gz -C .build/runtime-verification
+          docker run --rm -v "$PWD:/perry" --ulimit core=0 perry-dev \
+            swift build --scratch-path .build/linux
+          docker run --rm -v "$PWD:/perry" --ulimit core=0 perry-dev \
+            Scripts/test-swiftui-hosting.sh \
+            ".build/runtime-verification/perry-swift-runtime-$ARCH" \
+            .build/runtime-verification/swiftui-fixtures .build/linux/debug/perry
 
       - name: Upload the runtime
         uses: actions/upload-artifact@v4
