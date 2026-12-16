@@ -367,8 +367,21 @@ jobs:
           echo "companion: $root ($(du -sh "$root" | cut -f1))"
 
       - name: Build image
+        env:
+          # Signs the RAUC update bundle. Without the secret the build makes
+          # the disk image alone.
+          RAUC_KEY_PEM: ${{ secrets.SWIFT_LINUX_RAUC_KEY }}
         run: |
           set -eu
+          # The key is a file only while this step runs.
+          if [ -n "$RAUC_KEY_PEM" ]; then
+            key=$(mktemp)
+            trap 'rm -f "$key"' EXIT
+            printf '%s\n' "$RAUC_KEY_PEM" > "$key"
+            export SWIFT_LINUX_RAUC_KEY="$key"
+            export SWIFT_LINUX_RAUC_CERT="$GITHUB_WORKSPACE/sdk/board/common/rootfs-overlay/etc/rauc/keyring.pem"
+          fi
+          unset RAUC_KEY_PEM
           ccache -d "$CCACHE_DIR" --max-size="$CCACHE_MAX_SIZE" \
             --set-config=compression=true --set-config=compiler_check=content || true
           # Everything comes from the repo's submodules; the seeded tree at
@@ -424,6 +437,14 @@ jobs:
             /mnt/br/output/${{ matrix.arch }}/images/swift-linux-*.img
             /mnt/br/output/${{ matrix.arch }}/images/vmlinux
           if-no-files-found: error
+
+      # Only the boards with a RAUC config make one, and only with the secret.
+      - name: Upload update bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-linux-${{ inputs.device || matrix.arch }}-bundle
+          path: /mnt/br/output/${{ matrix.arch }}/images/swift-linux-*.raucb
+          if-no-files-found: ignore
 
       - name: ccache stats
         if: always()
