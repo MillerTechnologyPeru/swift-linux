@@ -1,0 +1,15 @@
+#!/bin/sh
+# Tell the bootloader that the slot just booted works, by reaching this late
+# in the default runlevel. Without it GRUB's boot counting and the
+# Chromebook's firmware tries both go back to the other slot.
+#
+# Does nothing on an image without RAUC and its configuration.
+case "$1" in
+	start)
+		command -v rauc >/dev/null 2>&1 || exit 0
+		[ -f /etc/rauc/system.conf ] || exit 0
+		rauc status mark-good || echo "rauc: could not mark this slot good" >&2
+		;;
+	stop|restart) ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac
