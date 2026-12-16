@@ -9,3 +9,6 @@ support/scripts/genimage.sh -c "${BINARIES_DIR}/genimage.cfg"
 
 # Name the artifact per target and write SHA256SUMS.
 sh "${BOARD_DIR}/../common/post-image-finalize.sh" "${BINARIES_DIR}" "arm64"
+
+# A signed update bundle, when a signing key is given.
+sh "${BOARD_DIR}/../common/make-bundle.sh" "${BINARIES_DIR}" "arm64"
