@@ -130,3 +130,11 @@ CONFIG_BINFMT_MISC=y
 # as Waydroid does on /dev/binderfs.
 CONFIG_ANDROID_BINDER_IPC=y
 CONFIG_ANDROID_BINDERFS=y
+
+# RAUC opens an update bundle as a squashfs over a loop device, and checks it
+# with dm-verity while installing.
+CONFIG_BLK_DEV_LOOP=y
+CONFIG_SQUASHFS=y
+CONFIG_MD=y
+CONFIG_BLK_DEV_DM=y
+CONFIG_DM_VERITY=y
