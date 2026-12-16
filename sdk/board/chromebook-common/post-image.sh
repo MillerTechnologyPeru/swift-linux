@@ -121,3 +121,7 @@ dd if="$ROOTFS" of="$OUT" bs=512 seek=139264 conv=notrunc 2>/dev/null
 echo "post-image: ${OUT} (Depthcharge A/B, devkey-signed)"
 sh "${BOARD_DIR}/../common/post-image-finalize.sh" "${BINARIES_DIR}" \
 	"$(basename "$(dirname "${BR2_CONFIG}")")" 2>/dev/null || true
+
+# A signed update bundle, when a signing key is given.
+sh "${BOARD_DIR}/../common/make-bundle.sh" "${BINARIES_DIR}" \
+	"$(basename "$(dirname "${BR2_CONFIG}")")"
