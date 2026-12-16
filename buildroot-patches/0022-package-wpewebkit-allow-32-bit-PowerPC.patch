@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alsey Coleman Miller <alseycmiller@gmail.com>
+Date: Tue, 15 Dec 2026 19:26:19 -0500
+Subject: [PATCH] package/wpewebkit: allow 32-bit PowerPC
+
+WebKit runs JavaScript in its C interpreter where it has no JIT, as on
+32-bit PowerPC, which Debian builds WebKit for.
+
+Signed-off-by: Alsey Coleman Miller <alseycmiller@gmail.com>
+---
+--- a/package/wpewebkit/Config.in
++++ b/package/wpewebkit/Config.in
+@@ -6,7 +6,8 @@
+ 	default y if BR2_i386 || BR2_x86_64
+ 	# Disabled on MIPS big endian due to sigbus
+ 	default y if BR2_mipsel || BR2_mips64el
+-	# Disabled on PowerPC pending runtime testing
++	# 32-bit PowerPC, as on the PowerPC Macs, without the JIT
++	default y if BR2_powerpc
+ 	# RISC-V needs the g/imafd ISA.
+ 	default y if BR2_riscv && BR2_RISCV_ISA_RVI \
+ 		&& BR2_RISCV_ISA_RVM && BR2_RISCV_ISA_RVA \
+--- a/package/wpewebkit/wpewebkit.mk
++++ b/package/wpewebkit/wpewebkit.mk
+@@ -45,6 +45,12 @@
+ WPEWEBKIT_CONF_OPTS += -DUSE_SKIA=ON
+ endif
+ 
++# No JIT for 32-bit PowerPC: JavaScript runs in the C interpreter.
++ifeq ($(BR2_powerpc),y)
++WPEWEBKIT_CONF_OPTS += -DENABLE_JIT=OFF -DENABLE_C_LOOP=ON \
++	-DENABLE_WEBASSEMBLY=OFF -DENABLE_SAMPLING_PROFILER=OFF
++endif
++
+ ifeq ($(BR2_PACKAGE_WPEWEBKIT_SANDBOX),y)
+ WPEWEBKIT_CONF_OPTS += \
+ 	-DENABLE_BUBBLEWRAP_SANDBOX=ON \
