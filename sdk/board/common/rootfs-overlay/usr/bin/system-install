@@ -312,6 +312,19 @@ install_depthcharge() {
 	set_attr 2 5 2 0
 }
 
+reset_grubenv() { # <ESP partition>
+	m=/run/system-install-esp.$$
+	mkdir -p "$m"
+	mount "$1" "$m" || die "could not mount the installed ESP"
+	{
+		printf '# GRUB Environment Block\n'
+		printf 'ORDER=A B\nA_OK=1\nB_OK=0\nA_TRY=0\nB_TRY=0\n'
+		head -c 1024 /dev/zero | tr '\0' '#'
+	} | head -c 1024 > "$m/EFI/BOOT/grubenv"
+	umount "$m"
+	rmdir "$m" 2>/dev/null || true
+}
+
 install_uefi() {
 	src_esp=$(src_part_by_uuid "$ESP_PARTUUID")
 	[ -b "$src_esp" ] || die "no ESP with the expected PARTUUID on $src_disk"
@@ -347,6 +360,10 @@ install_uefi() {
 	# bootloader, grubenv included.
 	say "Copying the ESP ..."
 	dd if="$src_esp" of="$(part "$int_disk" 1)" bs=1M conv=fsync status=none
+
+	# Its grubenv records the boot medium's slots, and only slot A is filled
+	# here. Start again, with B not bootable until an update writes it.
+	reset_grubenv "$(part "$int_disk" 1)"
 
 	say "Copying the running rootfs to slot A (this takes a while) ..."
 	dd if="$root_src" of="$(part "$int_disk" 2)" bs=4M conv=fsync status=none
