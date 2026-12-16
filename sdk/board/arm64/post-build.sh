@@ -9,9 +9,14 @@ EFI_BOOT="${BINARIES_DIR}/efi-part/EFI/BOOT"
 
 cp -f "${BOARD_DIR}/grub.cfg" "${EFI_BOOT}/grub.cfg"
 
-# Seed the grub environment so RAUC has A/B state to update. Best-effort:
-# if grub-editenv is unavailable, grub.cfg's built-in defaults still boot A.
-if [ ! -f "${EFI_BOOT}/grubenv" ] && command -v grub-editenv >/dev/null 2>&1; then
-	grub-editenv "${EFI_BOOT}/grubenv" create
-	grub-editenv "${EFI_BOOT}/grubenv" set ORDER="A B" A_OK=1 B_OK=1 A_TRY=0 B_TRY=0
+# Seed the grub environment so RAUC has A/B state to update and grub.cfg can
+# count boot attempts: save_env only rewrites an existing block, so it is
+# written here directly, without needing grub-editenv on the build host. The
+# format is GRUB's: a signature, the variables, and "#" up to 1024 bytes.
+if [ ! -f "${EFI_BOOT}/grubenv" ]; then
+	{
+		printf '# GRUB Environment Block\n'
+		printf 'ORDER=A B\nA_OK=1\nB_OK=1\nA_TRY=0\nB_TRY=0\n'
+		head -c 1024 /dev/zero | tr '\0' '#'
+	} | head -c 1024 > "${EFI_BOOT}/grubenv"
 fi
