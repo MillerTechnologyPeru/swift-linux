@@ -27,7 +27,7 @@ env:
 
 jobs:
   dispatch:
-    name: Start the ${{ env.DEVICE }} image
+    name: Start the armv7 image
     runs-on: ubuntu-latest
     steps:
       - name: Start the image build
