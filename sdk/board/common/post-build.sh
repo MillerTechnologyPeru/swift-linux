@@ -172,6 +172,13 @@ fi
 # from a terminal.
 rm -f "${TARGET_DIR}"/usr/share/applications/vlc*.desktop
 
+# foot's entries for its server mode. "Foot Server" starts a server that
+# shows no window, and "Foot Client" only works while one runs, which nothing
+# here starts, so both put a second and third terminal in every app list that
+# did nothing. The programs stay, and foot.desktop is the terminal.
+rm -f "${TARGET_DIR}"/usr/share/applications/foot-server.desktop \
+	"${TARGET_DIR}"/usr/share/applications/footclient.desktop
+
 # ntp's S48sntp sets the clock once at boot, before NetworkManager has a
 # connection, so it always failed ("pool.ntp.org lookup error"). The same
 # one-shot step runs from NetworkManager's dispatcher when a connection comes
