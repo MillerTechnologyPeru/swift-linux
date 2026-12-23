@@ -193,6 +193,8 @@ jobs:
             x86_64) companion=i386  ;;
             arm64)  companion=armv7 ;;
             ppc)    companion=      ;;
+            # 32-bit as well, a Chromebook's: no companion either.
+            armv7)  companion=      ;;
             *) echo "device '$DEVICE' is $arch, which has no image profile" >&2; exit 1 ;;
           esac
           printf 'arches=["%s"]\n' "$arch"      >> "$GITHUB_OUTPUT"
@@ -343,8 +345,8 @@ jobs:
       # has finished before any image starts, and post-build-lib32.sh only
       # copies out of the tree.
       - name: Locate the 32-bit companion
-        # ppc is 32-bit itself and has none.
-        if: ${{ matrix.arch != 'ppc' }}
+        # ppc and armv7 are 32-bit themselves and have none.
+        if: ${{ matrix.arch != 'ppc' && matrix.arch != 'armv7' }}
         env:
           # i386 goes with the x86_64 image, armv7 with arm64.
           LIB32_ARCH: ${{ matrix.arch == 'x86_64' && 'i386' || 'armv7' }}
@@ -397,7 +399,7 @@ jobs:
           export DL_DIR=/mnt/br/dl
           # Merge the companion built by the lib32 job into /usr/lib32 rather
           # than building one here (its toolchain lives in another tree).
-          if [ "${{ matrix.arch }}" = ppc ]; then
+          if [ "${{ matrix.arch }}" = ppc ] || [ "${{ matrix.arch }}" = armv7 ]; then
             export NO_LIB32=1
           else
             export LIB32_ROOT=/mnt/br/profiles/lib32/${{ matrix.arch == 'x86_64' && 'i386' || 'armv7' }}/target
