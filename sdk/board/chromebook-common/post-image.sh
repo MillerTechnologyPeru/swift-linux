@@ -12,7 +12,13 @@ BOARD_DIR="$(dirname "$0")"
 # Every device tree the board names: one board can span several revisions
 # and SKUs, each with its own tree.
 DTS_NAMES="$(sed -n 's/^BR2_LINUX_KERNEL_INTREE_DTS_NAME="\(.*\)"$/\1/p' "${BR2_CONFIG}")"
-IMG="${BINARIES_DIR}/Image"
+# 64-bit boards boot an Image, 32-bit ones (RK3288 veyron) a zImage. A zImage
+# decompresses itself, so the FIT carries it as it is.
+if grep -q '^BR2_arm=y' "${BR2_CONFIG}"; then
+	KARCH=arm; IMG="${BINARIES_DIR}/zImage"
+else
+	KARCH=arm64; IMG="${BINARIES_DIR}/Image"
+fi
 OUT="${BINARIES_DIR}/chromebook.img"
 KEYS="${HOST_DIR}/share/vboot/devkeys"
 
@@ -27,7 +33,9 @@ done
 # 1. FIT image: kernel_noload, and a configuration for each device tree.
 #    Depthcharge boots the configuration whose tree's compatible matches the
 #    board's revision and SKU most closely, so one image boots every unit.
-if command -v lz4 >/dev/null 2>&1; then
+if [ "$KARCH" = arm ]; then
+	KIMG=zImage; COMP=none
+elif command -v lz4 >/dev/null 2>&1; then
 	lz4 -z --best -f "$IMG" "${BINARIES_DIR}/Image.lz4"; KIMG=Image.lz4; COMP=lz4
 else
 	gzip -9 -kf "$IMG"; KIMG=Image.gz; COMP=gzip
@@ -38,7 +46,7 @@ fi
 	echo '	images {'
 	echo '		kernel-1 {'
 	echo "			data = /incbin/(\"${KIMG}\");"
-	echo '			type = "kernel_noload"; arch = "arm64"; os = "linux";'
+	echo '			type = "kernel_noload"; arch = "'"$KARCH"'"; os = "linux";'
 	echo "			compression = \"${COMP}\"; load = <0>; entry = <0>;"
 	echo '		};'
 	n=0
@@ -46,7 +54,7 @@ fi
 		n=$((n + 1))
 		echo "		fdt-${n} {"
 		echo "			data = /incbin/(\"${dtb}\");"
-		echo '			type = "flat_dt"; arch = "arm64"; compression = "none";'
+		echo '			type = "flat_dt"; arch = "'"$KARCH"'"; compression = "none";'
 		echo '		};'
 	done
 	echo '	};'
@@ -92,14 +100,14 @@ done
 ROOTFS="${BINARIES_DIR}/rootfs.erofs"
 # EROFS's own size is the compressed content, not a round number, and each
 # slot has to have room for a future RAUC update whose rootfs grew past
-# today's - so the slot is a 3G floor, not just "however big this build
+# today's - so the slot is a floor (3 GiB, or ROOT_FLOOR_MIB from a board's own post-image), not just "however big this build
 # happens to be". Unlike the x86_64/arm64 UEFI images, which carry a fixed
 # slot size in genimage.cfg, this grows past the floor when the rootfs is
 # bigger, so a large frontend cannot overflow it - it just loses the spare
 # headroom. Actual usage is often far less; the rest is unwritten sectors,
 # not bytes actually spent.
 ROOTFS_SECTORS=$(( ($(stat -c%s "$ROOTFS") + 511) / 512 ))
-FLOOR_SECTORS=6291456 # 3 GiB / 512
+FLOOR_SECTORS=$(( ${ROOT_FLOOR_MIB:-3072} * 2048 )) # 3 GiB unless the board says less
 if [ "$ROOTFS_SECTORS" -gt "$FLOOR_SECTORS" ]; then
 	ROOT_SECTORS="$ROOTFS_SECTORS"
 else
