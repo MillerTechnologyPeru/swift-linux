@@ -1,0 +1,39 @@
+name: Nightly armv7
+
+# The nightly image run (build-images.yml) builds the generic x86_64 and arm64
+# UEFI images. An armv7 image has no generic board - it is a Chromebook's -
+# so this starts the same workflow for one of them, with the minimal frontend,
+# which is the nightly's too.
+#
+# It dispatches rather than being a second schedule inside build-images.yml:
+# a scheduled run there has no inputs, so every "inputs.device" the workflow
+# reads would need a fallback for a second cron. The run it starts is an
+# ordinary one, on the self-hosted machine, and takes the concurrency group of
+# its device, so it cannot cancel the nightly pair.
+on:
+  schedule:
+    # 10:00 UTC, three hours after the nightly pair, which the one machine
+    # builds first.
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+env:
+  # CTL Chromebook J2 / J4 (RK3288), the armv7 board with a README and a
+  # config that has built as far as core-apps.
+  DEVICE: chromebook-jerry
+
+jobs:
+  dispatch:
+    name: Start the ${{ env.DEVICE }} image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the image build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run build-images.yml \
+            --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f frontend=minimal -f device="$DEVICE"
